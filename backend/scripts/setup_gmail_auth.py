@@ -1,10 +1,5 @@
-"""One-time Gmail OAuth setup: opens a browser consent flow and writes token.json.
-
-Usage (from the backend/ folder):
-    python -m scripts.setup_gmail_auth
-
-Paths come from GMAIL_CREDENTIALS_PATH / GMAIL_TOKEN_PATH (see app/core/config.py).
-"""
+"""One-time Gmail OAuth consent flow that writes the token file.
+Usage, from backend/: python -m scripts.setup_gmail_auth"""
 import os
 import sys
 

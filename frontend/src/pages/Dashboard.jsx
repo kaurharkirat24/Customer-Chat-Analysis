@@ -10,7 +10,6 @@ const Dashboard = () => {
   const [timeframe, setTimeframe] = useState('all');
   const [userName, setUserName] = useState('');
 
-  // Dynamic Metrics Calculation
   const totalIngested = recentInteractions.length;
   const highChurnRisk = recentInteractions.filter(
     it => (it.intent && it.intent.includes('Cancel')) || (it.sentiment && (it.sentiment.includes('Frustrat') || it.sentiment.includes('Neg')))
@@ -44,7 +43,6 @@ const Dashboard = () => {
   return (
     <div style={{ padding: '32px' }}>
       
-      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
         <div>
           <h1 className="gradient-text" style={{ fontSize: '32px', fontWeight: '700', letterSpacing: '-0.5px' }}>
@@ -67,7 +65,6 @@ const Dashboard = () => {
         </select>
       </div>
 
-      {/* Metrics Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '40px' }}>
         <div className="glass-panel metric-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
@@ -99,7 +96,6 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Recent Interactions — top 10 */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

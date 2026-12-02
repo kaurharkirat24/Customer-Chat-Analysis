@@ -1,16 +1,5 @@
-"""Central, typed application configuration.
-
-Every setting the backend reads from the environment is declared here, and
-nothing else in the codebase should call ``os.getenv`` directly.
-
-Rules:
-* Credentials, hostnames and URLs have **no defaults**. They must come from the
-  environment (or ``backend/.env``), so none of them live in source control.
-* Only non-sensitive tuning values (timeouts, model name, log level, ...) have
-  defaults.
-* Secrets are ``SecretStr``: they print as ``**********`` in reprs, logs and
-  tracebacks. Use ``.get_secret_value()`` only at the point of use.
-"""
+"""All backend settings, read from the environment / backend/.env; nothing else reads env vars.
+Credentials, hosts and URLs have no defaults; secrets are SecretStr so they never print."""
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, Optional
@@ -40,9 +29,7 @@ class Settings(BaseSettings):
     google_client_id: Optional[str] = None
 
     # --- HTTP ---
-    # Origins allowed to call the API cross-origin, comma-separated in the env.
-    # Empty by default: the frontend reaches the API through a same-origin proxy
-    # (Vite in development, nginx in Docker), so CORS is normally not needed.
+    # Comma-separated; empty by default since the frontend calls the API via a same-origin proxy.
     cors_origins: Annotated[list[str], NoDecode] = []
 
     # --- LLM ---
@@ -53,8 +40,7 @@ class Settings(BaseSettings):
     gmail_poll_interval_seconds: PositiveInt = 60
     gmail_token_path: Path = BACKEND_DIR / "token.json"
     gmail_credentials_path: Path = BACKEND_DIR / "credentials.json"
-    # Mailbox the system sends from; mail from it is ignored to avoid reply loops.
-    # Read from the authenticated Gmail profile when unset.
+    # Mail from this address is ignored to avoid reply loops; read from the Gmail profile if unset.
     system_email_address: Optional[EmailStr] = None
 
     # --- Attachment storage (optional; attachments are skipped when unset) ---
@@ -76,7 +62,6 @@ class Settings(BaseSettings):
     @field_validator("gmail_token_path", "gmail_credentials_path")
     @classmethod
     def _resolve_from_backend_dir(cls, value: Path) -> Path:
-        # Relative paths are relative to backend/, not to the working directory.
         return value if value.is_absolute() else BACKEND_DIR / value
 
     @field_validator("log_level", mode="before")

@@ -6,7 +6,7 @@ venv/
 *.db
 *.log
 
-# Secrets: never baked into the image. Provided at runtime (env_file / volume mounts).
+# Secrets are provided at runtime, never baked into the image.
 .env
 .env.*
 !.env.example

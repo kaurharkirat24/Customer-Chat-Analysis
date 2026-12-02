@@ -31,7 +31,6 @@ const Customers = () => {
 
   return (
     <div style={{ padding: '32px' }}>
-      {/* Header */}
       <div style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text-main)' }}>Customers</h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -39,7 +38,6 @@ const Customers = () => {
         </p>
       </div>
 
-      {/* Search */}
       <div style={{ position: 'relative', maxWidth: '400px', marginBottom: '24px' }}>
         <Search size={16} style={{ position: 'absolute', left: '14px', top: '13px', color: 'var(--text-muted)' }} />
         <input
@@ -51,7 +49,6 @@ const Customers = () => {
         />
       </div>
 
-      {/* Table */}
       <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>

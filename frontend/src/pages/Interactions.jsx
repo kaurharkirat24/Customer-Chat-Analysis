@@ -46,13 +46,11 @@ const Interactions = () => {
 
   return (
     <div style={{ padding: '32px' }}>
-      {/* Header */}
       <div style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text-main)' }}>Interactions</h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Browse, search, and filter all customer interactions.</p>
       </div>
 
-      {/* Tabs */}
       <div style={{ display: 'flex', gap: '24px', marginBottom: '24px', borderBottom: '1px solid var(--border)' }}>
         <button 
           onClick={() => setViewTab('inbox')}
@@ -76,7 +74,6 @@ const Interactions = () => {
         </button>
       </div>
 
-      {/* Search + Filters */}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1', minWidth: '240px' }}>
           <Search size={16} style={{ position: 'absolute', left: '14px', top: '13px', color: 'var(--text-muted)' }} />
@@ -114,12 +111,10 @@ const Interactions = () => {
         </select>
       </div>
 
-      {/* Count */}
       <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '16px' }}>
         Showing {filteredInteractions.length} interaction{filteredInteractions.length !== 1 ? 's' : ''}
       </p>
 
-      {/* Table */}
       <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>

@@ -117,7 +117,6 @@ def sync_poll_and_process():
                 
                 except Exception as ai_err:
                     logger.exception("AI pipeline error for %s: %s", email_data.get('sender'), ai_err)
-                    # Attempt to log failure if interaction was created
                     try:
                         if 'interaction' in locals() and interaction.id:
                             interaction.ai_intent = "Pipeline_Error"

@@ -1,9 +1,5 @@
-"""Drop and recreate every table. DESTROYS ALL DATA.
-
-Usage (from the backend/ folder):
-    python -m scripts.reset_db          # asks for confirmation
-    python -m scripts.reset_db --yes    # no prompt (e.g. in a container)
-"""
+"""Drop and recreate every table (DESTROYS ALL DATA).
+Usage, from backend/: python -m scripts.reset_db [--yes]"""
 import argparse
 import os
 import sys

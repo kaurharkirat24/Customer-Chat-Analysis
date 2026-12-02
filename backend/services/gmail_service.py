@@ -41,7 +41,6 @@ def fetch_unread_emails():
     service = get_gmail_service()
     try:
         system_address = _system_address(service)
-        # Get unread messages in INBOX
         results = service.users().messages().list(userId='me', labelIds=['INBOX', 'UNREAD']).execute()
         messages = results.get('messages', [])
         
@@ -49,12 +48,10 @@ def fetch_unread_emails():
         for msg in messages:
             msg_data = service.users().messages().get(userId='me', id=msg['id'], format='full').execute()
             
-            # Extract headers (From, Subject)
             headers = msg_data['payload'].get('headers', [])
             sender = next((h['value'] for h in headers if h['name'] == 'From'), "Unknown")
             subject = next((h['value'] for h in headers if h['name'] == 'Subject'), "No Subject")
             
-            # Helper to recursively extract body and attachments
             def extract_parts(parts, body_text="", extracted_attachments=None):
                 if extracted_attachments is None:
                     extracted_attachments = []
@@ -62,7 +59,6 @@ def fetch_unread_emails():
                     mime_type = part.get('mimeType')
                     filename = part.get('filename')
                     
-                    # Nested parts (e.g., multipart/alternative)
                     if 'parts' in part:
                         body_text, extracted_attachments = extract_parts(part['parts'], body_text, extracted_attachments)
                     
@@ -117,13 +113,12 @@ def fetch_unread_emails():
                 except Exception as e:
                     logger.error("Attachment %s failed to upload: %s", att['filename'], e)
 
-            # Mark as read (remove UNREAD label)
             service.users().messages().modify(
                 userId='me', id=msg['id'],
                 body={'removeLabelIds': ['UNREAD']}
             ).execute()
             
-            # Prevent infinite loops: ignore emails sent by our own system account
+            # Skip our own outgoing mail to avoid reply loops.
             if system_address in sender.lower():
                 logger.info("Skipping email from our own mailbox to prevent a reply loop: %s", subject)
                 continue
@@ -148,7 +143,7 @@ def send_email(to_address: str, subject: str, content: str, attachments: list = 
         message = EmailMessage()
         message.set_content(content)
         message['To'] = to_address
-        message['From'] = 'me'  # Gmail API automatically uses the authenticated user's address
+        message['From'] = 'me'  # Gmail fills in the authenticated address
         message['Subject'] = subject
 
         if attachments:

@@ -1,10 +1,5 @@
-# CX Flow: Postgres + FastAPI backend + nginx-served React frontend.
-#
-# Values come from a root-level .env file (copy .env.example) and backend/.env.
-# Credentials have no defaults here: compose stops with an error if one is missing.
-#
-# Hostnames such as `db` and `backend` are this file's own service names on the
-# private Docker network, not deployment settings, so they stay here.
+# Values come from the root .env and backend/.env; compose fails if a credential is missing.
+# `db` and `backend` are service names on the private Docker network, not deployment settings.
 
 x-postgres-env: &postgres-env
   POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -37,11 +32,11 @@ services:
     env_file:
       - backend/.env
     environment:
-      # Replaces the DATABASE_URL in backend/.env with the in-network database.
+      # Overrides the local DATABASE_URL from backend/.env.
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
       GMAIL_TOKEN_PATH: /run/secrets/gmail/token.json
     volumes:
-      # Gmail OAuth token, mounted read-only instead of being copied into the image.
+      # Gmail token is mounted read-only, never copied into the image.
       - ./backend/token.json:/run/secrets/gmail/token.json:ro
     ports:
       - "${BACKEND_PORT:-8000}:8000"

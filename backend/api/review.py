@@ -9,11 +9,11 @@ router = APIRouter(prefix="/review", tags=["review"])
 
 
 class ResolveRequest(BaseModel):
-    decision: str  # "approve", "self_resolved", "reject"
+    decision: str  # "approve" | "self_resolved" | "reject"
     edited_message: Optional[str] = None
     resolution_note: Optional[str] = None
-    reassign_to: Optional[str] = None  # forced intent for re-route
-    resolved_by: Optional[str] = None  # email of reviewer
+    reassign_to: Optional[str] = None  # intent to re-route to on reject
+    resolved_by: Optional[str] = None
 
 
 @router.get("/queue")
@@ -23,7 +23,7 @@ def get_review_queue(db: Session = Depends(get_db)):
         db.query(Interaction)
         .filter(Interaction.status == "Draft_Pending_Approval")
         .order_by(
-            # P0 first, then P1, P2, P3
+            # "P0" < "P1" < ..., so ascending order puts the highest priority first
             Interaction.priority.asc(),
             Interaction.id.desc()
         )
@@ -128,10 +128,8 @@ def resolve_interaction(interaction_id: int, req: ResolveRequest, db: Session = 
     customer = db.query(Customer).filter(Customer.id == interaction.customer_id).first()
 
     if req.decision == "approve":
-        # Send the (optionally edited) email and mark as resolved
         message_to_send = req.edited_message
         if not message_to_send:
-            # Fall back to the AI draft
             existing_log = db.query(ActionLog).filter(ActionLog.interaction_id == interaction.id).first()
             message_to_send = existing_log.outgoing_message if existing_log else "Thank you for reaching out."
 
@@ -155,7 +153,6 @@ def resolve_interaction(interaction_id: int, req: ResolveRequest, db: Session = 
         db.commit()
 
     elif req.decision == "self_resolved":
-        # Human handled it outside the system
         interaction.status = "Resolved_By_Human"
         interaction.resolved_by = req.resolved_by
         interaction.resolution_note = req.resolution_note or "Resolved manually by agent."
@@ -171,7 +168,6 @@ def resolve_interaction(interaction_id: int, req: ResolveRequest, db: Session = 
         db.commit()
 
     elif req.decision == "reject":
-        # Mark as re-routed, log the rejection
         interaction.status = "Re_Routed"
         interaction.resolved_by = req.resolved_by
         interaction.resolution_note = req.resolution_note or f"Rejected and re-routed to: {req.reassign_to}"

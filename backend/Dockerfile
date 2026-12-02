@@ -6,7 +6,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install dependencies first so this layer is cached between code changes.
 # psycopg2-binary ships its own libpq, so no system packages are needed.
 COPY requirements.txt .
 RUN pip install -r requirements.txt

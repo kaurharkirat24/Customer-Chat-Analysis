@@ -18,13 +18,12 @@ def route_intent(state: GraphState):
     intent = state.get("intent", "").lower()
     sentiment = state.get("sentiment", "").lower()
     
-    # 1. Human-in-the-Loop Gateway
+    # Low confidence or high-risk intents always go to a human.
     if confidence < 0.75:
         return "human_review"
     if "refund" in intent or "legal" in intent or "compliance" in intent:
-        return "human_review" # High risk items require review
+        return "human_review"
 
-    # 2. Strict Intent Routing
     if "security" in intent:
         return "security"
     elif "compliance" in intent:

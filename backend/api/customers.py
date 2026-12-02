@@ -8,16 +8,11 @@ router = APIRouter(prefix="/customers", tags=["customers"])
 
 @router.get("/")
 def get_all_customers(page: int = 1, page_size: int = 20, db: Session = Depends(get_db)):
-    """Return paginated list of customers with interaction count and last interaction date.
-    Args:
-        page: 1‑based page number.
-        page_size: Number of items per page (max 100).
-    """
+    """Paginated customers with interaction count and last interaction date (page_size max 100)."""
     if page < 1:
         page = 1
     if page_size < 1 or page_size > 100:
         page_size = 20
-    # total count for metadata
     total = db.query(func.count(Customer.id)).scalar()
     offset = (page - 1) * page_size
     customers = (

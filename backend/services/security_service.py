@@ -9,7 +9,6 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Allowlist configuration
 ALLOWED_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.csv', '.txt'}
 ALLOWED_MIME_TYPES = {
     'application/pdf',
@@ -40,48 +39,36 @@ def get_s3_client():
     return _s3_client
 
 def validate_and_upload_attachment(filename: str, file_data: bytes, mime_type: str) -> dict:
-    """
-    Validates the attachment for size, extension, and magic bytes.
-    If valid, uploads to S3 and returns metadata.
-    Raises SecurityValidationException if invalid.
-    """
-    # 1. Size Validation
+    """Validate size, extension, MIME type and magic bytes, then upload to S3 and return metadata.
+    Raises SecurityValidationException if the file is rejected."""
     if len(file_data) > MAX_FILE_SIZE_BYTES:
         raise SecurityValidationException(f"File size exceeds {MAX_FILE_SIZE_MB}MB limit.")
 
-    # 2. Extension Validation
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise SecurityValidationException(f"File extension '{ext}' is not allowed.")
 
-    # 3. Mime Type Validation (Basic)
     if mime_type not in ALLOWED_MIME_TYPES:
         raise SecurityValidationException(f"MIME type '{mime_type}' is not allowed.")
 
-    # 4. Magic Bytes Validation
-    # Use filetype which is pure python and works flawlessly on Windows
     kind = filetype.guess(file_data[:2048])
     
-    # Note: text files (like csv, txt) often don't have standard magic bytes
-    # So if kind is None but it's a known text extension, we can allow it, OR we just strictly enforce.
-    # Actually, filetype returns None for plain text/CSV. So we need to handle that.
+    # Plain text has no magic bytes, so .csv/.txt fall back to the declared MIME type.
     if kind is None:
         if ext not in ['.csv', '.txt']:
              raise SecurityValidationException("Unable to determine file type from magic bytes.")
-        magic_mime = mime_type # Trust the mime_type for plain text files as they have no headers
+        magic_mime = mime_type
     else:
         magic_mime = kind.mime
         if magic_mime not in ALLOWED_MIME_TYPES:
             raise SecurityValidationException(f"Detected MIME type '{magic_mime}' does not match allowed types.")
 
-    # Upload to S3
     bucket_name = settings.aws_s3_bucket_name
     if not bucket_name:
         raise Exception("AWS_S3_BUCKET_NAME is not configured.")
 
     s3_client = get_s3_client()
 
-    # Generate unique key
     safe_filename = "".join([c for c in filename if c.isalpha() or c.isdigit() or c in '._-']).rstrip()
     s3_key = f"attachments/{uuid4()}_{safe_filename}"
 
@@ -107,9 +94,7 @@ def validate_and_upload_attachment(filename: str, file_data: bytes, mime_type: s
     }
 
 def generate_presigned_url(s3_key: str, expiration: int = 3600) -> str:
-    """
-    Generate a presigned URL for secure, temporary access to an S3 object.
-    """
+    """Temporary, signed download URL for an S3 object."""
     bucket_name = settings.aws_s3_bucket_name
     if not bucket_name or not s3_key:
         return None

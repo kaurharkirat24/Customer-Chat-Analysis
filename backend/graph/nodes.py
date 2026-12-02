@@ -92,7 +92,6 @@ def compliance_agent_node(state: GraphState):
     }
 
 def human_review_node(state: GraphState):
-    # Generate an actual draft response for the human reviewer to approve/edit
     draft_message = None
     try:
         llm = get_llm()
@@ -115,7 +114,6 @@ Detected sentiment: {state.get("sentiment", "Unknown")}
         logger.warning("Failed to generate draft for human review: %s", e)
 
     if not draft_message:
-        # Fallback if LLM call fails
         draft_message = "Thank you for reaching out. We have received your message and a team member will review and respond shortly."
 
     return {

@@ -11,7 +11,6 @@ const InteractionDetail = () => {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Human review state
   const [editedMessage, setEditedMessage] = useState('');
   const [resolutionNote, setResolutionNote] = useState('');
   const [reassignTo, setReassignTo] = useState('');
@@ -61,7 +60,6 @@ const InteractionDetail = () => {
       });
 
       if (res.ok) {
-        // Refresh detail
         const updated = await fetch(`${API}/review/${id}`).then(r => r.json());
         setDetail(updated);
       }
@@ -103,12 +101,10 @@ const InteractionDetail = () => {
 
   return (
     <div style={{ padding: '32px', maxWidth: '960px' }}>
-      {/* Back button */}
       <button onClick={() => navigate(-1)} className="btn-outline" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginBottom: '24px', padding: '8px 16px', border: '1px solid var(--border)', borderRadius: '6px', background: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '14px' }}>
         <ArrowLeft size={16} /> Back
       </button>
 
-      {/* Title */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: '700' }}>Interaction #{detail.id}</h1>
@@ -126,7 +122,6 @@ const InteractionDetail = () => {
         </div>
       </div>
 
-      {/* Spam Warning Banner */}
       {detail.is_spam && (
         <div style={{ padding: '16px 20px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', marginBottom: '32px', display: 'flex', alignItems: 'center', gap: '12px' }}>
           <ShieldCheck size={24} color="var(--danger)" />
@@ -139,16 +134,13 @@ const InteractionDetail = () => {
         </div>
       )}
 
-      {/* Two-column layout */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: '24px', marginBottom: '32px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* Original Message */}
           <div className="glass-panel" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>Original Message</h3>
             <p style={{ lineHeight: '1.7', whiteSpace: 'pre-wrap', color: 'var(--text-main)' }}>{detail.original_message}</p>
           </div>
 
-          {/* Attachments Section */}
           {detail.attachments && detail.attachments.length > 0 && (
             <div className="glass-panel" style={{ padding: '24px' }}>
               <h3 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
@@ -189,7 +181,6 @@ const InteractionDetail = () => {
           )}
         </div>
 
-        {/* AI Analysis */}
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>AI Analysis</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -204,16 +195,13 @@ const InteractionDetail = () => {
         </div>
       </div>
 
-      {/* Human Review Panel */}
       {isPending && (
         <div className="glass-panel" style={{ padding: '24px', marginBottom: '32px', border: '1px solid #FDE68A' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldCheck size={20} color="var(--warning)" /> Human Review Required
           </h3>
 
-          {/* Tab-like sections */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* Option 1: Approve & Send */}
             <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid var(--border)' }}>
               <h4 style={{ fontWeight: '600', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}><Send size={16} /> Approve & Send Email</h4>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>Review and optionally edit the AI-drafted response before sending it to the customer.</p>
@@ -229,7 +217,6 @@ const InteractionDetail = () => {
               </button>
             </div>
 
-            {/* Option 2: Self-Resolved */}
             <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid var(--border)' }}>
               <h4 style={{ fontWeight: '600', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}><UserCheck size={16} /> I Handled It Myself</h4>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>You resolved this outside the system (phone, email, in-person). Add a note for the audit trail.</p>
@@ -246,7 +233,6 @@ const InteractionDetail = () => {
               </button>
             </div>
 
-            {/* Option 3: Reject & Re-Route */}
             <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid var(--border)' }}>
               <h4 style={{ fontWeight: '600', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}><RotateCcw size={16} /> Reject & Re-Route</h4>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>The AI got the classification wrong. Select the correct category.</p>
@@ -268,7 +254,6 @@ const InteractionDetail = () => {
         </div>
       )}
 
-      {/* Resolution info if already resolved */}
       {detail.resolved_by && (
         <div className="glass-panel" style={{ padding: '20px', marginBottom: '32px', background: '#F0FDF4', border: '1px solid #BBF7D0' }}>
           <h4 style={{ fontWeight: '600', color: 'var(--success)', marginBottom: '8px' }}>✓ Resolved</h4>
@@ -279,7 +264,6 @@ const InteractionDetail = () => {
         </div>
       )}
 
-      {/* Action History Timeline */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <h3 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Action History</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>

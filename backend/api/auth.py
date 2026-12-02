@@ -11,7 +11,6 @@ from google.auth.transport import requests as google_requests
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# Standard JWT Login
 @router.post("/login", response_model=Token)
 def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(InternalUser).filter(InternalUser.email == form_data.username).first()
@@ -23,7 +22,6 @@ def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db:
     access_token = create_access_token(data={"sub": user.email, "name": user.name})
     return {"access_token": access_token, "token_type": "bearer"}
 
-# Standard JWT Signup
 @router.post("/signup", response_model=Token)
 def signup(user_in: UserCreate, db: Session = Depends(get_db)):
     user = db.query(InternalUser).filter(InternalUser.email == user_in.email).first()
@@ -45,7 +43,6 @@ class GoogleTokenRequest(BaseModel):
 @router.post("/google", response_model=Token)
 def google_auth(request: GoogleTokenRequest, db: Session = Depends(get_db)):
     try:
-        # Verify the token with Google
         if not settings.google_client_id:
             raise HTTPException(status_code=503, detail="Google sign-in is not configured")
         idinfo = id_token.verify_oauth2_token(request.credential, google_requests.Request(), settings.google_client_id)
@@ -55,7 +52,6 @@ def google_auth(request: GoogleTokenRequest, db: Session = Depends(get_db)):
         
         user = db.query(InternalUser).filter(InternalUser.email == email).first()
         if not user:
-            # Auto-create Google SSO user
             user = InternalUser(email=email, name=name, hashed_password=None)
             db.add(user)
             db.commit()
@@ -64,5 +60,4 @@ def google_auth(request: GoogleTokenRequest, db: Session = Depends(get_db)):
         access_token = create_access_token(data={"sub": user.email, "name": user.name})
         return {"access_token": access_token, "token_type": "bearer"}
     except ValueError:
-        # Invalid token
         raise HTTPException(status_code=401, detail="Invalid Google token")

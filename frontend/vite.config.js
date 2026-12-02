@@ -4,8 +4,7 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
-  // Load all variables (not only VITE_*): the proxy target is used here in
-  // Node only and is never exposed to the browser bundle.
+  // '' loads non-VITE_ vars too; they are used here in Node only, never bundled.
   const env = loadEnv(mode, process.cwd(), '')
 
   const config = { plugins: [react()] }

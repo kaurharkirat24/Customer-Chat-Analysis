@@ -32,14 +32,12 @@ class GeminiProvider(LLMProvider):
                 if s3_key and bucket_name:
                     tmp_path = None
                     try:
-                        # Download to a temporary file
                         suffix = os.path.splitext(att.get("filename", ""))[1]
                         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp_file:
                             tmp_path = tmp_file.name
                             
                         s3_client.download_file(bucket_name, s3_key, tmp_path)
                         
-                        # Upload to Gemini
                         gemini_file = self.client.files.upload(file=tmp_path, mime_type=att.get("file_type"))
                         uploaded_files.append(gemini_file)
                     except Exception as e:

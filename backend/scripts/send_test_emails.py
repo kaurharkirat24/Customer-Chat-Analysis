@@ -1,19 +1,14 @@
-"""Send a set of sample support emails (billing, security, spam, ...) to a mailbox.
-
-Usage (from the backend/ folder):
-    python -m scripts.send_test_emails --to support-inbox@example.com
-"""
+"""Send sample support emails (billing, security, spam, ...) to a mailbox.
+Usage, from backend/: python -m scripts.send_test_emails --to <inbox-address>"""
 import argparse
 import os
 import sys
 import tempfile
 
-# Add the backend directory to sys.path so we can import services
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from services.gmail_service import send_email
 
-# Create dummy files for attachments
 tmp_dir = tempfile.mkdtemp()
 receipt_path = os.path.join(tmp_dir, "receipt.pdf")
 with open(receipt_path, "w") as f: f.write("Dummy PDF receipt content")

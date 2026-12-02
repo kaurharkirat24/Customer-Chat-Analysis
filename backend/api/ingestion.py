@@ -14,7 +14,6 @@ class MockEmailPayload(BaseModel):
 
 @router.post("/mock")
 def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
-    # 1. Ensure customer exists
     customer = db.query(Customer).filter(Customer.email == payload.email).first()
     if not customer:
         customer = Customer(email=payload.email, name=payload.name)
@@ -22,7 +21,6 @@ def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(customer)
     
-    # 2. Save Initial Interaction
     interaction = Interaction(
         customer_id=customer.id,
         channel="Email (Mock)",
@@ -32,7 +30,6 @@ def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(interaction)
 
-    # 3. Run through LangGraph
     initial_state = {
         "interaction_id": interaction.id,
         "text": payload.message
@@ -40,13 +37,11 @@ def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
     
     final_state = app_graph.invoke(initial_state)
 
-    # 4. Update Interaction with AI analysis
     interaction.ai_intent = final_state.get("intent")
     interaction.ai_sentiment = final_state.get("sentiment")
     interaction.status = final_state.get("status", "Processed")
     db.commit()
 
-    # 5. Log the Action
     action_log = ActionLog(
         interaction_id=interaction.id,
         action_type=final_state.get("action_type"),
@@ -102,7 +97,6 @@ def get_recent_interactions(
     if priority:
         query = query.filter(Interaction.priority == priority)
 
-    # Search across customer email and original message
     if search:
         query = query.join(Customer, Interaction.customer_id == Customer.id).filter(
             (Customer.email.ilike(f"%{search}%")) | 
@@ -118,7 +112,6 @@ def get_recent_interactions(
         log = db.query(ActionLog).filter(ActionLog.interaction_id == it.id).first()
         atts = db.query(Attachment).filter(Attachment.interaction_id == it.id).all()
         
-        # Truncate message for preview
         preview = it.original_message[:120] + "..." if it.original_message and len(it.original_message) > 120 else it.original_message
 
         results.append({
