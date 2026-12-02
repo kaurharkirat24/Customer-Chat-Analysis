@@ -1,7 +1,13 @@
 import os
-import filetype
-import boto3
 from uuid import uuid4
+
+import boto3
+import filetype
+
+from app.core.config import settings
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Allowlist configuration
 ALLOWED_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.csv', '.txt'}
@@ -23,11 +29,13 @@ _s3_client = None
 def get_s3_client():
     global _s3_client
     if _s3_client is None:
+        key_id = settings.aws_access_key_id
+        secret = settings.aws_secret_access_key
         _s3_client = boto3.client(
             's3',
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_DEFAULT_REGION", "us-east-1")
+            aws_access_key_id=key_id.get_secret_value() if key_id else None,
+            aws_secret_access_key=secret.get_secret_value() if secret else None,
+            region_name=settings.aws_default_region,
         )
     return _s3_client
 
@@ -67,7 +75,7 @@ def validate_and_upload_attachment(filename: str, file_data: bytes, mime_type: s
             raise SecurityValidationException(f"Detected MIME type '{magic_mime}' does not match allowed types.")
 
     # Upload to S3
-    bucket_name = os.getenv("AWS_S3_BUCKET_NAME")
+    bucket_name = settings.aws_s3_bucket_name
     if not bucket_name:
         raise Exception("AWS_S3_BUCKET_NAME is not configured.")
 
@@ -87,7 +95,7 @@ def validate_and_upload_attachment(filename: str, file_data: bytes, mime_type: s
     except Exception as e:
         raise Exception(f"Failed to upload to S3: {str(e)}")
 
-    region = os.getenv('AWS_DEFAULT_REGION', 'us-east-1')
+    region = s3_client.meta.region_name
     s3_url = f"https://{bucket_name}.s3.{region}.amazonaws.com/{s3_key}"
 
     return {
@@ -102,7 +110,7 @@ def generate_presigned_url(s3_key: str, expiration: int = 3600) -> str:
     """
     Generate a presigned URL for secure, temporary access to an S3 object.
     """
-    bucket_name = os.getenv("AWS_S3_BUCKET_NAME")
+    bucket_name = settings.aws_s3_bucket_name
     if not bucket_name or not s3_key:
         return None
         
@@ -115,5 +123,5 @@ def generate_presigned_url(s3_key: str, expiration: int = 3600) -> str:
         )
         return response
     except Exception as e:
-        print(f"Error generating presigned URL: {e}")
+        logger.error("Error generating presigned URL: %s", e)
         return None

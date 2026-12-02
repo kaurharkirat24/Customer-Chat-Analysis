@@ -6,13 +6,17 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from app.core.config import settings
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
+
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 
 def get_gmail_service():
     """Initializes and returns the Gmail API service object."""
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    token_path = os.path.join(base_dir, 'token.json')
-    
+    token_path = settings.gmail_token_path
+
     creds = None
     if os.path.exists(token_path):
         creds = Credentials.from_authorized_user_file(token_path, SCOPES)
@@ -21,14 +25,22 @@ def get_gmail_service():
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            raise Exception("Gmail token is invalid or missing. Run python scripts/setup_gmail_auth.py first.")
+            raise Exception("Gmail token is invalid or missing. Run `python -m scripts.setup_gmail_auth` from the backend folder.")
             
     return build('gmail', 'v1', credentials=creds)
+
+def _system_address(service) -> str:
+    """The mailbox we send from. Configured explicitly, or read from the Gmail profile."""
+    if settings.system_email_address:
+        return settings.system_email_address.lower()
+    return service.users().getProfile(userId='me').execute()['emailAddress'].lower()
+
 
 def fetch_unread_emails():
     """Fetches unread emails from the inbox and marks them as read."""
     service = get_gmail_service()
     try:
+        system_address = _system_address(service)
         # Get unread messages in INBOX
         results = service.users().messages().list(userId='me', labelIds=['INBOX', 'UNREAD']).execute()
         messages = results.get('messages', [])
@@ -74,7 +86,7 @@ def fetch_unread_emails():
                                         "file_data": file_data
                                     })
                             except Exception as e:
-                                print(f"Error fetching attachment {filename}: {e}")
+                                logger.error("Error fetching attachment %s: %s", filename, e)
                 return body_text, extracted_attachments
 
             body = ""
@@ -90,14 +102,20 @@ def fetch_unread_emails():
             from services.security_service import validate_and_upload_attachment, SecurityValidationException
             
             processed_attachments = []
+            if raw_attachments and not settings.storage_enabled:
+                logger.warning(
+                    "Attachment storage not configured; skipping %d attachment(s) on message %s",
+                    len(raw_attachments), msg['id'],
+                )
+                raw_attachments = []
             for att in raw_attachments:
                 try:
                     meta = validate_and_upload_attachment(att['filename'], att['file_data'], att['mime_type'])
                     processed_attachments.append(meta)
                 except SecurityValidationException as e:
-                    print(f"Attachment {att['filename']} failed security validation: {e}")
+                    logger.warning("Attachment %s failed security validation: %s", att['filename'], e)
                 except Exception as e:
-                    print(f"Attachment {att['filename']} failed to upload: {e}")
+                    logger.error("Attachment %s failed to upload: %s", att['filename'], e)
 
             # Mark as read (remove UNREAD label)
             service.users().messages().modify(
@@ -106,8 +124,8 @@ def fetch_unread_emails():
             ).execute()
             
             # Prevent infinite loops: ignore emails sent by our own system account
-            if "hkcodes04@gmail.com" in sender.lower():
-                print(f"Skipping email from ourselves to prevent loop: {subject}")
+            if system_address in sender.lower():
+                logger.info("Skipping email from our own mailbox to prevent a reply loop: %s", subject)
                 continue
 
             parsed_emails.append({
@@ -120,7 +138,7 @@ def fetch_unread_emails():
             
         return parsed_emails
     except HttpError as error:
-        print(f"An error occurred fetching emails: {error}")
+        logger.error("An error occurred fetching emails: %s", error)
         return []
 
 def send_email(to_address: str, subject: str, content: str, attachments: list = None):
@@ -153,5 +171,5 @@ def send_email(to_address: str, subject: str, content: str, attachments: list = 
         send_message = service.users().messages().send(userId="me", body=create_message).execute()
         return send_message
     except HttpError as error:
-        print(f"An error occurred sending email: {error}")
+        logger.error("An error occurred sending email: %s", error)
         return None

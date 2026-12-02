@@ -5,7 +5,7 @@ from models import get_db, InternalUser
 from services.auth import verify_password, create_access_token, get_password_hash
 from pydantic import BaseModel
 from schemas.user import UserCreate, Token
-import os
+from app.core.config import settings
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
 
@@ -46,8 +46,9 @@ class GoogleTokenRequest(BaseModel):
 def google_auth(request: GoogleTokenRequest, db: Session = Depends(get_db)):
     try:
         # Verify the token with Google
-        CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
-        idinfo = id_token.verify_oauth2_token(request.credential, google_requests.Request(), CLIENT_ID)
+        if not settings.google_client_id:
+            raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+        idinfo = id_token.verify_oauth2_token(request.credential, google_requests.Request(), settings.google_client_id)
         
         email = idinfo['email']
         name = idinfo.get('name', 'Google User')

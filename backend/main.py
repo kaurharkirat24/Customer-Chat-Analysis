@@ -1,15 +1,19 @@
-from dotenv import load_dotenv
-load_dotenv()
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.core.logging import setup_logging, get_logger
+
+setup_logging()
+logger = get_logger(__name__)
+
 import models
 
 app = FastAPI(title="CX Flow API", description="Customer Experience Automation Platform")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -39,7 +43,7 @@ def sync_poll_and_process():
     try:
         emails = fetch_unread_emails()
     except Exception as e:
-        print(f"Gmail Polling Skiped: {e}")
+        logger.warning("Gmail polling skipped: %s", e)
         emails = []
 
     if emails:
@@ -109,10 +113,10 @@ def sync_poll_and_process():
                     )
                     db.add(action_log)
                     db.commit()
-                    print(f"✅ Processed email from {clean_email} -> Intent: {interaction.ai_intent}")
+                    logger.info("Processed email from %s -> intent: %s", clean_email, interaction.ai_intent)
                 
                 except Exception as ai_err:
-                    print(f"❌ CRITICAL AI PIPELINE ERROR for {email_data.get('sender')}: {ai_err}")
+                    logger.exception("AI pipeline error for %s: %s", email_data.get('sender'), ai_err)
                     # Attempt to log failure if interaction was created
                     try:
                         if 'interaction' in locals() and interaction.id:
@@ -130,26 +134,25 @@ def sync_poll_and_process():
                             db.add(action_log)
                             db.commit()
                     except Exception as fallback_err:
-                        print(f"Failed to save fallback error state: {fallback_err}")
+                        logger.error("Failed to save fallback error state: %s", fallback_err)
                         db.rollback()
                     
         finally:
             db.close()
 
 async def gmail_polling_task():
-    print("Started background Gmail polling task...")
+    logger.info("Started background Gmail polling task (every %ss)", settings.gmail_poll_interval_seconds)
     while True:
         try:
             await asyncio.to_thread(sync_poll_and_process)
         except Exception as e:
-            print(f"Error in overall polling task loop: {e}")
-            
-        await asyncio.sleep(60)
+            logger.exception("Error in Gmail polling loop: %s", e)
+
+        await asyncio.sleep(settings.gmail_poll_interval_seconds)
 
 @app.on_event("startup")
 async def startup_event():
-    asyncio.create_task(gmail_polling_task())
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
+    if settings.gmail_enabled:
+        asyncio.create_task(gmail_polling_task())
+    else:
+        logger.info("Gmail polling disabled (GMAIL_ENABLED=false)")

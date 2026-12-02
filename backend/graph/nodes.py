@@ -1,6 +1,9 @@
+from app.core.logging import get_logger
 from .state import GraphState
 from services.llm_factory import get_llm
 from services.gmail_service import send_email
+
+logger = get_logger(__name__)
 
 def llm_extraction_node(state: GraphState):
     llm = get_llm()
@@ -21,7 +24,7 @@ def retention_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Important: Your Account Request", reply)
         except Exception as e:
-            print(f"Failed to send email: {e}")
+            logger.error("Failed to send email: %s", e)
 
     return {
         "action_type": "Retention_Offer_Sent",
@@ -36,7 +39,7 @@ def frustration_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Apology from CX Flow", reply)
         except Exception as e:
-            print(f"Failed to send email: {e}")
+            logger.error("Failed to send email: %s", e)
 
     return {
         "action_type": "Frustration_Apology_Sent",
@@ -51,7 +54,7 @@ def escalation_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Support Escalation Notice", reply)
         except Exception as e:
-            print(f"Failed to send email: {e}")
+            logger.error("Failed to send email: %s", e)
 
     return {
         "action_type": "VIP_Escalation",
@@ -104,12 +107,12 @@ Detected intent: {state.get("intent", "Unknown")}
 Detected sentiment: {state.get("sentiment", "Unknown")}
 """
         response = llm.client.models.generate_content(
-            model='gemini-2.5-flash',
+            model=llm.model,
             contents=prompt,
         )
         draft_message = response.text.strip()
     except Exception as e:
-        print(f"Failed to generate draft for human review: {e}")
+        logger.warning("Failed to generate draft for human review: %s", e)
 
     if not draft_message:
         # Fallback if LLM call fails

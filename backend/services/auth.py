@@ -1,13 +1,14 @@
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-import jwt
-
-SECRET_KEY = os.getenv("SECRET_KEY", "supersecretkey-for-mvp")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
 import bcrypt
+import jwt
+
+from app.core.config import settings
+
+SECRET_KEY = settings.secret_key.get_secret_value()
+ALGORITHM = settings.jwt_algorithm
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     if not hashed_password:

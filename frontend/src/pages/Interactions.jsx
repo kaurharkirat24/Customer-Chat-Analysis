@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Filter, MessageSquare, Paperclip } from 'lucide-react';
 
-const API = '/api';
+import { API_BASE_URL as API } from '../config';
 
 const Interactions = () => {
   const navigate = useNavigate();

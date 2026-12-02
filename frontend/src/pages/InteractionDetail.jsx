@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Send, UserCheck, RotateCcw, Clock, Bot, User, ShieldCheck, Paperclip, FileText, Image as ImageIcon, FileVideo, FileAudio, FileCode, FileArchive } from 'lucide-react';
 import { jwtDecode } from 'jwt-decode';
 
-const API = '/api';
+import { API_BASE_URL as API } from '../config';
 
 const InteractionDetail = () => {
   const { id } = useParams();

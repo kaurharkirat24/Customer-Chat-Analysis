@@ -1,19 +1,34 @@
-fastapi
-uvicorn
-sqlalchemy
-google-genai
-langchain
-langgraph
-langchain-google-genai
-pydantic[email]
-pyjwt
-passlib[bcrypt]
-python-dotenv
-httpx
-python-multipart
-google-api-python-client
-google-auth-httplib2
-google-auth-oauthlib
-boto3
-filetype
-psycopg2-binary
+# Web framework
+fastapi==0.136.3
+uvicorn==0.48.0
+python-multipart==0.0.30
+
+# Configuration & validation
+pydantic==2.13.4
+pydantic-settings==2.16.3
+email-validator==2.3.0
+
+# Database
+SQLAlchemy==2.0.50
+psycopg2-binary==2.9.12
+
+# Auth
+PyJWT==2.13.0
+bcrypt==5.0.0
+
+# AI / workflow
+google-genai==2.7.0
+langgraph==1.2.2
+
+# Gmail
+google-api-python-client==2.197.0
+google-auth==2.53.0
+google-auth-httplib2==0.4.0
+google-auth-oauthlib==1.4.0
+
+# Attachment storage & validation
+boto3==1.43.21
+filetype==1.2.0
+
+# HTTP client
+httpx==0.28.1

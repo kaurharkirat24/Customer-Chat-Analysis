@@ -1,41 +1,46 @@
-import os.path
+"""One-time Gmail OAuth setup: opens a browser consent flow and writes token.json.
+
+Usage (from the backend/ folder):
+    python -m scripts.setup_gmail_auth
+
+Paths come from GMAIL_CREDENTIALS_PATH / GMAIL_TOKEN_PATH (see app/core/config.py).
+"""
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
-# We need modify scopes to read unread emails and send replies
-SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
+from app.core.config import settings
+from services.gmail_service import SCOPES
 
-def main():
-    # Adjust paths so the script can be run from either the root or backend folder
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    credentials_path = os.path.join(base_dir, 'credentials.json')
-    token_path = os.path.join(base_dir, 'token.json')
-    
+
+def main() -> None:
+    credentials_path = settings.gmail_credentials_path
+    token_path = settings.gmail_token_path
+
     creds = None
-    if os.path.exists(token_path):
-        creds = Credentials.from_authorized_user_file(token_path, SCOPES)
-        
-    # If there are no (valid) credentials available, let the user log in.
+    if token_path.exists():
+        creds = Credentials.from_authorized_user_file(str(token_path), SCOPES)
+
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            if not os.path.exists(credentials_path):
-                print(f"ERROR: credentials.json not found at {credentials_path}")
-                print("Please download it from Google Cloud Console and place it in the backend/ folder.")
+            if not credentials_path.exists():
+                print(f"ERROR: OAuth client file not found at {credentials_path}")
+                print("Download it from Google Cloud Console (OAuth client, Desktop app).")
                 sys.exit(1)
-            
-            flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
+            flow = InstalledAppFlow.from_client_secrets_file(str(credentials_path), SCOPES)
             creds = flow.run_local_server(port=0)
-            
-        # Save the credentials for the next run
-        with open(token_path, 'w') as token:
-            token.write(creds.to_json())
 
-    print("\n✅ Success! Your token.json has been generated.")
-    print("The backend is now fully authenticated with Gmail.")
+        token_path.write_text(creds.to_json(), encoding="utf-8")
 
-if __name__ == '__main__':
+    print(f"Success: Gmail token written to {token_path}")
+
+
+if __name__ == "__main__":
     main()

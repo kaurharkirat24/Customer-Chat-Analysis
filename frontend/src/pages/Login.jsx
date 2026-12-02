@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogIn, Key, Mail, Fingerprint, UserPlus } from 'lucide-react';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import { API_BASE_URL, GOOGLE_CLIENT_ID } from '../config';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -11,7 +12,6 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'ADD_YOUR_CLIENT_ID_HERE';
 
   const handleStandardAuth = async (e) => {
     e.preventDefault();
@@ -35,7 +35,7 @@ const Login = () => {
         headers['Content-Type'] = 'application/x-www-form-urlencoded';
       }
 
-      const res = await fetch(`/api${endpoint}`, {
+      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
         method: 'POST',
         headers: headers,
         body: bodyData
@@ -56,7 +56,7 @@ const Login = () => {
 
   const handleGoogleSuccess = async (credentialResponse) => {
     try {
-      const res = await fetch('/api/auth/google', {
+      const res = await fetch(`${API_BASE_URL}/auth/google`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

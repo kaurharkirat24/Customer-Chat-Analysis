@@ -1,14 +1,17 @@
+"""Send a set of sample support emails (billing, security, spam, ...) to a mailbox.
+
+Usage (from the backend/ folder):
+    python -m scripts.send_test_emails --to support-inbox@example.com
+"""
+import argparse
 import os
 import sys
-
-# Add the backend directory to sys.path so we can import services
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from services.gmail_service import send_email
-
 import tempfile
 
-TARGET_EMAIL = "hkcodes04@gmail.com"
+# Add the backend directory to sys.path so we can import services
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from services.gmail_service import send_email
 
 # Create dummy files for attachments
 tmp_dir = tempfile.mkdtemp()
@@ -50,14 +53,18 @@ TEST_EMAILS = [
 ]
 
 def main():
-    print(f"Sending {len(TEST_EMAILS)} test emails to {TARGET_EMAIL}...")
+    parser = argparse.ArgumentParser(description="Send sample support emails.")
+    parser.add_argument("--to", required=True, help="recipient mailbox (the inbox CX Flow polls)")
+    target_email = parser.parse_args().to
+
+    print(f"Sending {len(TEST_EMAILS)} test emails to {target_email}...")
     
     success_count = 0
     for idx, email_data in enumerate(TEST_EMAILS, 1):
         try:
             print(f"[{idx}/{len(TEST_EMAILS)}] Sending: '{email_data['subject']}'")
             res = send_email(
-                to_address=TARGET_EMAIL,
+                to_address=target_email,
                 subject=email_data['subject'],
                 content=email_data['content'],
                 attachments=email_data.get('attachments', [])

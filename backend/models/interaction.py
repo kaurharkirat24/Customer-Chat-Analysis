@@ -6,9 +6,6 @@ import enum
 
 class Customer(Base):
     __tablename__ = "customers"
-    __table_args__ = (
-        Index('ix_customers_email', 'email'),
-    )
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
