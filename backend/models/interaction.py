@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Index, Enum
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .database import Base
@@ -34,12 +34,19 @@ class Interaction(Base):
     confidence_score = Column(Float, default=1.0)
     priority = Column(String, default="P3")
     feature_tag = Column(String, nullable=True)
+    # Every status the code writes. Stored as plain text: a native Postgres enum only
+    # accepted 5 of these, so auto-handled interactions failed to save.
     class StatusEnum(str, enum.Enum):
         PENDING = "Pending"
-        RESOLVED = "Resolved"
+        PROCESSED = "Processed"
+        ACTION_TAKEN = "Action_Taken"
+        LOGGED = "Logged"
         ESCALATED = "Escalated"
         DRAFT_PENDING_APPROVAL = "Draft_Pending_Approval"
+        RESOLVED = "Resolved"
         RESOLVED_BY_HUMAN = "Resolved_By_Human"
+        RE_ROUTED = "Re_Routed"
+        FAILED_AI_ANALYSIS = "Failed_AI_Analysis"
 
     class PriorityEnum(str, enum.Enum):
         P0 = "P0"
@@ -47,7 +54,7 @@ class Interaction(Base):
         P2 = "P2"
         P3 = "P3"
 
-    status = Column(Enum(StatusEnum), default=StatusEnum.PENDING)
+    status = Column(String, default=StatusEnum.PENDING.value)
     resolved_by = Column(String, nullable=True)
     resolution_note = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

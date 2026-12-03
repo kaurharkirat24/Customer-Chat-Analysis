@@ -151,7 +151,9 @@ backend/
 ## Phase 3 — Correctness & security fixes
 
 1. [ ] **Protect the API:** `get_current_user` dependency on every route except `/auth/login`, `/auth/signup`, `/health`. Use the logged-in user as `resolved_by` instead of trusting the request body. Consider disabling open signup (config flag).
-2. [ ] **Status values:** single `InteractionStatus` enum covering every value actually used (`Action_Taken`, `Logged`, `Escalated`, `Pending`, `Draft_Pending_Approval`, `Resolved`, `Resolved_By_Human`, `Re_Routed`, `Failed_AI_Analysis`, `Spam`); store as `String` validated in Python. Today the column is a native `Enum` with only 5 values, so `Action_Taken`, `Logged`, `Re_Routed`, `Failed_AI_Analysis`, `Processed` fail on Postgres.
+2. **Status values:**
+   - [x] `interactions.status` is plain `VARCHAR` (was a native Postgres enum accepting only 5 values, so auto-handled interactions failed to save). `Interaction.StatusEnum` lists all 10 values the code writes. Existing DBs are converted automatically at startup by `_upgrade_status_column()` in `models/__init__.py` (idempotent; maps old names like `PENDING` → `Pending`). Remove it when migrations land.
+   - [ ] Validate status in Python (reject unknown values); add `Spam`; move the enum to `app/models` in Phase 2.
 3. [ ] **Spam handling:** route `is_spam=True` to a `spam` node that takes no outbound action (today spam can still trigger auto-reply emails).
 4. [ ] **LLM output validation:** parse Gemini JSON into a Pydantic model with allowed values + safe defaults; fix `.strip('```json')` (strips characters, not a prefix).
 5. Gmail reliability:
