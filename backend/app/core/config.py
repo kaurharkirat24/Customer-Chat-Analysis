@@ -27,8 +27,6 @@ class Settings(BaseSettings):
     # --- Auth ---
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     access_token_expire_minutes: PositiveInt = 60 * 24
-    # Google sign-in web client id (public value). Removed in Phase 1.
-    google_client_id: Optional[str] = None
 
     # --- HTTP ---
     # Comma-separated; empty by default since the frontend calls the API via a same-origin proxy.
