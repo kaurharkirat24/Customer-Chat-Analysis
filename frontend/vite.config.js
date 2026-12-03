@@ -1,17 +1,22 @@
-import process from 'node:process'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+
+// The project's single .env lives in the repo root, one level above frontend/.
+const envDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   // '' loads non-VITE_ vars too; they are used here in Node only, never bundled.
-  const env = loadEnv(mode, process.cwd(), '')
+  const env = loadEnv(mode, envDir, '')
 
-  const config = { plugins: [react()] }
+  // envDir makes import.meta.env read the same root .env (only VITE_* vars are exposed).
+  const config = { plugins: [react()], envDir }
 
   if (command === 'serve') {
     if (!env.DEV_API_PROXY_TARGET) {
-      throw new Error('DEV_API_PROXY_TARGET is not set. Add it to frontend/.env (see .env.example).')
+      throw new Error('DEV_API_PROXY_TARGET is not set. Add it to the project-root .env (see .env.example).')
     }
     config.server = {
       proxy: {

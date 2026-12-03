@@ -40,9 +40,9 @@ Moving beyond standard chatbots, this platform reads incoming customer emails, e
    ```bash
    pip install -r requirements.txt
    ```
-4. Set up your `.env` file by copying the example:
+4. Set up the `.env` file (in the project root, shared by Docker, backend and frontend) by copying the example:
    ```bash
-   cp .env.example .env
+   cp ../.env.example ../.env
    ```
    *Fill in your Gemini API Key, AWS Credentials, JWT Secret, etc.*
 5. Initialize the SQLite Database:

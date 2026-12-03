@@ -1,4 +1,4 @@
-# Values come from the root .env and backend/.env; compose fails if a credential is missing.
+# Values come from the project-root .env; compose fails if a credential is missing.
 # `db` and `backend` are service names on the private Docker network, not deployment settings.
 
 x-postgres-env: &postgres-env
@@ -30,9 +30,9 @@ services:
     container_name: cxflow-backend
     restart: unless-stopped
     env_file:
-      - backend/.env
+      - .env
     environment:
-      # Overrides the local DATABASE_URL from backend/.env.
+      # Overrides the local DATABASE_URL from .env.
       DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
       GMAIL_TOKEN_PATH: /run/secrets/gmail/token.json
     volumes:

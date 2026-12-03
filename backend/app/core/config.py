@@ -1,4 +1,4 @@
-"""All backend settings, read from the environment / backend/.env; nothing else reads env vars.
+"""All backend settings, read from the environment / the project-root .env; nothing else reads env vars.
 Credentials, hosts and URLs have no defaults; secrets are SecretStr so they never print."""
 from functools import lru_cache
 from pathlib import Path
@@ -8,11 +8,13 @@ from pydantic import EmailStr, Field, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+# Single .env for the whole project. Absent inside the Docker image, where compose injects the vars.
+PROJECT_ROOT = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=BACKEND_DIR / ".env",
+        env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
