@@ -1,8 +1,23 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Float, Boolean, Index
+import enum
+from datetime import datetime, timezone
+
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from .database import Base
-import enum
+
+from app.db.database import Base
+
+
+class InternalUser(Base):
+    __tablename__ = "internal_users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, unique=True, index=True, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    name = Column(String)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
 
 class Customer(Base):
     __tablename__ = "customers"
@@ -14,6 +29,7 @@ class Customer(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     interactions = relationship("Interaction", back_populates="customer")
+
 
 class Interaction(Base):
     __tablename__ = "interactions"
@@ -77,3 +93,18 @@ class ActionLog(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     interaction = relationship("Interaction", back_populates="action_logs")
+
+
+class Attachment(Base):
+    __tablename__ = "attachments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    interaction_id = Column(Integer, ForeignKey("interactions.id"))
+    filename = Column(String)
+    file_type = Column(String)
+    size = Column(Integer)
+    s3_key = Column(String)
+    s3_url = Column(String)
+    created_at = Column(DateTime, default=datetime.now(timezone.utc))
+
+    interaction = relationship("Interaction", back_populates="attachments")

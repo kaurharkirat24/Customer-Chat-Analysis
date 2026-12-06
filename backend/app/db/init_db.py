@@ -1,9 +1,7 @@
 from sqlalchemy import inspect, text
 
-from .database import Base, engine, get_db
-from .user import InternalUser
-from .interaction import Customer, Interaction, ActionLog
-from .attachment import Attachment
+from app.db.database import Base, engine
+from app.db.schemas import Interaction
 
 
 def _upgrade_status_column() -> None:
@@ -29,6 +27,6 @@ def _upgrade_status_column() -> None:
         conn.execute(text("DROP TYPE IF EXISTS statusenum"))
 
 
-# Create all tables in the database on import for MVP
-Base.metadata.create_all(bind=engine)
-_upgrade_status_column()
+def init_db() -> None:
+    Base.metadata.create_all(bind=engine)
+    _upgrade_status_column()

@@ -24,8 +24,7 @@ def main() -> None:
             print("Aborted.")
             sys.exit(1)
 
-    # Importing models registers every table on Base.metadata.
-    from models import Base, engine
+    from app.db.init_db import Base, engine
 
     print("Dropping all tables...")
     Base.metadata.drop_all(bind=engine)

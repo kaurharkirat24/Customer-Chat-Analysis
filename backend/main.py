@@ -3,8 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
 from app.core.config import settings
-
-import models
+from app.db.init_db import init_db
 
 app = FastAPI(title="CX Flow API", description="Customer Experience Automation Platform")
 
@@ -31,8 +30,8 @@ def health_check():
     return {"status": "ok", "message": "CX Flow API is running."}
 
 import asyncio
-from models.database import SessionLocal
-from models.interaction import Customer, Interaction, ActionLog
+from app.db.database import SessionLocal
+from app.db.schemas import ActionLog, Attachment, Customer, Interaction
 from services.gmail_service import fetch_unread_emails
 from graph.workflow import app_graph
 
@@ -73,7 +72,6 @@ def sync_poll_and_process():
                     db.refresh(interaction)
                     
                     for att_meta in email_data.get("attachments", []):
-                        from models.attachment import Attachment
                         new_att = Attachment(
                             interaction_id=interaction.id,
                             filename=att_meta["filename"],
@@ -148,6 +146,7 @@ async def gmail_polling_task():
 
 @app.on_event("startup")
 async def startup_event():
+    init_db()
     if settings.gmail_enabled:
         asyncio.create_task(gmail_polling_task())
     else:

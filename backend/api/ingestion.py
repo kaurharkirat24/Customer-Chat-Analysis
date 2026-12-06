@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from models import get_db, Interaction, ActionLog, Customer
+from app.db.database import get_db
+from app.db.schemas import ActionLog, Attachment, Customer, Interaction
 from graph.workflow import app_graph
 from pydantic import BaseModel
 from datetime import datetime, timedelta, timezone
@@ -103,8 +104,6 @@ def get_recent_interactions(
             (Interaction.original_message.ilike(f"%{search}%"))
         )
 
-    from models.attachment import Attachment
-    
     interactions = query.order_by(Interaction.id.desc()).limit(100).all()
     results = []
     for it in interactions:

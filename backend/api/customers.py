@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from models import get_db, Customer, Interaction
+from app.db.database import get_db
+from app.db.schemas import Customer, Interaction
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 

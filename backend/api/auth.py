@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from models import get_db, InternalUser
+from app.db.database import get_db
+from app.db.schemas import InternalUser
 from services.auth import verify_password, create_access_token, get_password_hash
 from schemas.user import UserCreate, Token
 

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from models import get_db, Interaction, ActionLog, Customer
+from app.db.database import get_db
+from app.db.schemas import ActionLog, Attachment, Customer, Interaction
 from pydantic import BaseModel
 from typing import Optional
 from services.gmail_service import send_email
@@ -66,7 +67,6 @@ def get_review_detail(interaction_id: int, db: Session = Depends(get_db)):
         .all()
     )
 
-    from models.attachment import Attachment
     from services.security_service import generate_presigned_url
     
     attachments = (
