@@ -60,7 +60,7 @@ Legend: `[x]` done · `[ ]` to do. Tick items here as they land, so this file st
 ### 0.B Deferred leftovers (non-breaking; do after Phase 4 once the structure settles)
 
 Leftovers:
-- [ ] JWT expiry: `services/auth.py::create_access_token` ignores `ACCESS_TOKEN_EXPIRE_MINUTES` and defaults to 15 min. Use the setting (config says it's wired; it isn't).
+- [ ] JWT expiry: `app/auth/utils.py::create_access_token` ignores `ACCESS_TOKEN_EXPIRE_MINUTES` and defaults to 15 min. Use the setting (config says it's wired; it isn't).
 - [ ] Remove unused `OPENAI_API_KEY` from the local root `.env` (nothing reads it).
 - [ ] `requirements.txt`: drop `httpx` (never imported; `google-genai` pulls it in itself).
 - [ ] Scripts: remove the `sys.path.insert(...)` hacks (not needed with `python -m scripts.<name>`). In `send_test_emails.py`, create the temp files inside `main()`, not at import.
@@ -106,44 +106,38 @@ Verified: no match for `google_client_id|GOOGLE_CLIENT_ID|oauth/google|id_token`
 
 ## Phase 2 — Backend restructure
 
-Today the backend is half-migrated: only `app/core/` is under `app/`; `api/`, `graph/`, `models/`, `schemas/`, `services/` and `main.py` sit at `backend/` root. Phase 2 moves everything under `app/` so there is one package and one import style (`from app.… import …`).
-
-Target layout:
+One folder per module under `app/`. Inside a module: `routes.py` (endpoints only), `models.py` (Pydantic request/response models), `handler.py` (business logic, only where there is some), `utils.py` (important helpers only). All database tables live in `app/db/schemas.py`. No empty placeholder files; no imports inside functions.
 
 ```
 backend/
-  pyproject.toml          # ruff config (from 0.B)
+  main.py                 # app, CORS, routers, /health, startup (init_db + Gmail poller)
   requirements.txt
   Dockerfile
-  scripts/                # setup_gmail_auth.py, reset_db.py, send_test_emails.py, backfill_embeddings.py
+  scripts/                # setup_gmail_auth.py, reset_db.py, send_test_emails.py
   app/
-    main.py               # app factory, lifespan (replaces @app.on_event), routers, CORS from config
-    core/                 # config.py, security.py (JWT + bcrypt; replaces services/auth.py)
-    db/                   # session.py (engine, SessionLocal, get_db), base.py, init_db.py
-    models/               # customer.py, interaction.py, action_log.py, attachment.py, user.py, embedding.py
-    schemas/              # Pydantic request/response models for every endpoint
-    api/
-      deps.py             # get_db, get_current_user
-      routes/             # auth.py, interactions.py, review.py, customers.py, rag.py
-    services/
-      interaction_service.py  # ONE shared pipeline: save customer+interaction → run graph → persist results
-      gmail_client.py         # fetch/send only (no DB, no S3 logic inside)
-      attachments.py          # validation + S3 wrapper (replaces security_service.py); no-op when unconfigured
-      notifier.py             # outbound email sending (called by workflow actions)
-      llm/                    # base.py (interface), gemini.py, prompts.py, output schema
-      rag/                    # embeddings.py, vector_store.py (pgvector), qa.py
-    workflow/             # state.py, nodes.py, routing.py, graph.py   (was graph/)
-    workers/gmail_poller.py   # background loop calling interaction_service
+    core/config.py        # settings
+    db/
+      database.py         # engine, SessionLocal, Base, get_db
+      schemas.py          # every table: InternalUser, Customer, Interaction, ActionLog, Attachment
+      init_db.py          # create_all + status-column upgrade
+    auth/                 # routes.py, models.py, utils.py (JWT + bcrypt), dependencies.py (get_current_user)
+    customers/            # routes.py, models.py
+    interactions/         # routes.py, models.py, handler.py (process_incoming: the one pipeline), utils.py
+    review/               # routes.py, models.py, handler.py
+    attachments/          # storage.py (S3 upload, presigned URLs), utils.py (file validation)
+    gmail/                # client.py (fetch/send), poller.py (background loop), utils.py (sender/MIME parsing)
+    llm/                  # llm.py (provider interface + Gemini, more providers later), prompts.py
+    graph.py              # LangGraph: state, nodes, routing and graph in one file
 ```
 
-- [ ] Move modules under `app/` as above; uvicorn entry becomes `app.main:app` (update Dockerfile + README).
-- [ ] **Single processing path:** `main.py` (Gmail) and `/ingestion/mock` duplicate the pipeline, and the mock path skips confidence/priority/spam. Both call `interaction_service.process_incoming(...)`.
-- [ ] Business logic out of `main.py` and route handlers; routes become thin.
-- [ ] Response models (`schemas/`) for every endpoint instead of hand-built dicts; `customers/{id}` returns 404 instead of `{"error": ...}`.
-- [ ] Fix N+1 queries (`joinedload`/`selectinload` for customer/logs/attachments in list endpoints; aggregate query for customer counts).
-- [ ] Rename `/ingestion/interactions` → `/interactions` (update frontend).
-- [ ] Prompts move to `services/llm/prompts.py`; `human_review_node` uses the provider interface, not `llm.client` directly.
-- [ ] No function-level imports (`from models.attachment import Attachment` inside functions today).
+Steps (one commit each):
+
+1. [x] **Move only.** Files moved into the layout above, imports updated, behaviour and API paths unchanged. Verified with TestClient on SQLite: same 10 routes; signup/login/bad login 200/200/401; list, queue, detail and resolve endpoints return the same data.
+2. [ ] **Thin routes, one pipeline:** Gmail poller and `/ingestion/mock` both call `interactions/handler.process_incoming(...)` (the mock path skips confidence/priority/spam today). Review decision logic moves to `review/handler.py`. Sender parsing moves to `gmail/utils.py`.
+3. [ ] **Response models** in each module's `models.py` for every endpoint instead of hand-built dicts; `customers/{id}` returns 404 instead of `{"error": ...}`. Fix N+1 queries (`joinedload`/`selectinload`; aggregate query for customer counts).
+4. [ ] **Rename** `/ingestion/*` → `/interactions/*` (update frontend).
+5. [ ] `human_review_node` uses the provider interface, not `llm.client` directly.
+- [x] Prompts moved to `app/llm/prompts.py` (step 1).
 - [x] Drop the stub `OpenAIProvider` (done in Phase 0).
 - [x] Model name (`gemini-2.5-flash`) from config (done in Phase 0).
 - [x] Replace `print` with logging (done in Phase 0).
@@ -152,8 +146,8 @@ backend/
 
 1. [ ] **Protect the API:** `get_current_user` dependency on every route except `/auth/login`, `/auth/signup`, `/health`. Use the logged-in user as `resolved_by` instead of trusting the request body. Consider disabling open signup (config flag).
 2. **Status values:**
-   - [x] `interactions.status` is plain `VARCHAR` (was a native Postgres enum accepting only 5 values, so auto-handled interactions failed to save). `Interaction.StatusEnum` lists all 10 values the code writes. Existing DBs are converted automatically at startup by `_upgrade_status_column()` in `models/__init__.py` (idempotent; maps old names like `PENDING` → `Pending`). Remove it when migrations land.
-   - [ ] Validate status in Python (reject unknown values); add `Spam`; move the enum to `app/models` in Phase 2.
+   - [x] `interactions.status` is plain `VARCHAR` (was a native Postgres enum accepting only 5 values, so auto-handled interactions failed to save). `Interaction.StatusEnum` lists all 10 values the code writes. Existing DBs are converted automatically at startup by `_upgrade_status_column()` in `app/db/init_db.py` (idempotent; maps old names like `PENDING` → `Pending`). Remove it when migrations land.
+   - [ ] Validate status in Python (reject unknown values); add `Spam`; the enum lives in `app/db/schemas.py`.
 3. [ ] **Spam handling:** route `is_spam=True` to a `spam` node that takes no outbound action (today spam can still trigger auto-reply emails).
 4. [ ] **LLM output validation:** parse Gemini JSON into a Pydantic model with allowed values + safe defaults; fix `.strip('```json')` (strips characters, not a prefix).
 5. Gmail reliability:
@@ -165,7 +159,7 @@ backend/
 8. Misc:
    - [ ] `Attachment.created_at` default evaluated at import time → `server_default=func.now()`, `DateTime(timezone=True)`.
    - [ ] JWT expiry uses `ACCESS_TOKEN_EXPIRE_MINUTES` (do it here, together with route protection; also listed in 0.B).
-   - [ ] Remove `create_all` side effect on `models` import (move to `init_db` in lifespan).
+   - [x] No `create_all` side effect on import: `init_db()` runs at startup (Phase 2 step 1).
    - [ ] Validate query params with enums/`Literal` (`timeframe`, `decision`) instead of free strings.
 
 ## Phase 4 — Frontend cleanup

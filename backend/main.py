@@ -4,13 +4,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
+from app.auth.routes import router as auth_router
 from app.core.config import settings
+from app.customers.routes import router as customers_router
 from app.db.init_db import init_db
 from app.gmail.poller import gmail_polling_task
-from api.auth import router as auth_router
-from api.customers import router as customers_router
-from api.ingestion import router as interactions_router
-from api.review import router as review_router
+from app.interactions.routes import router as interactions_router
+from app.review.routes import router as review_router
 
 app = FastAPI(title="CX Flow API", description="Customer Experience Automation Platform")
 

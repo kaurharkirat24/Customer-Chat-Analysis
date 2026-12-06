@@ -1,17 +1,13 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
+from datetime import datetime, timedelta, timezone
+
 from app.db.database import get_db
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
 from app.graph import app_graph
-from pydantic import BaseModel
-from datetime import datetime, timedelta, timezone
+from app.interactions.models import MockEmailPayload
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
-
-class MockEmailPayload(BaseModel):
-    email: str
-    name: str
-    message: str
 
 @router.post("/mock")
 def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):

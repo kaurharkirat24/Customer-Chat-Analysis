@@ -1,21 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
+from app.attachments.storage import generate_presigned_url
 from app.db.database import get_db
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
-from pydantic import BaseModel
-from typing import Optional
-from app.attachments.storage import generate_presigned_url
 from app.gmail.client import send_email
+from app.review.models import ResolveRequest
 
 router = APIRouter(prefix="/review", tags=["review"])
-
-
-class ResolveRequest(BaseModel):
-    decision: str  # "approve" | "self_resolved" | "reject"
-    edited_message: Optional[str] = None
-    resolution_note: Optional[str] = None
-    reassign_to: Optional[str] = None  # intent to re-route to on reject
-    resolved_by: Optional[str] = None
 
 
 @router.get("/queue")
@@ -68,7 +60,6 @@ def get_review_detail(interaction_id: int, db: Session = Depends(get_db)):
         .all()
     )
 
-    
     attachments = (
         db.query(Attachment)
         .filter(Attachment.interaction_id == interaction.id)
