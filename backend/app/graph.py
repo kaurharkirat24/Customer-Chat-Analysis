@@ -5,7 +5,6 @@ from loguru import logger
 
 from app.gmail.client import send_email
 from app.llm.llm import get_llm
-from app.llm.prompts import build_review_draft_prompt
 
 
 class GraphState(TypedDict):
@@ -114,15 +113,9 @@ def compliance_agent_node(state: GraphState):
 def human_review_node(state: GraphState):
     draft_message = None
     try:
-        llm = get_llm()
-        prompt = build_review_draft_prompt(
+        draft_message = get_llm().draft_reply(
             state.get("text", ""), state.get("intent", "Unknown"), state.get("sentiment", "Unknown")
         )
-        response = llm.client.models.generate_content(
-            model=llm.model,
-            contents=prompt,
-        )
-        draft_message = response.text.strip()
     except Exception as e:
         logger.warning(f"Failed to generate draft for human review: {e}")
 

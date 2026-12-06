@@ -8,11 +8,15 @@ from loguru import logger
 
 from app.attachments.storage import get_s3_client
 from app.core.config import settings
-from app.llm.prompts import build_extraction_prompt
+from app.llm.prompts import build_extraction_prompt, build_review_draft_prompt
 
 class LLMProvider(ABC):
     @abstractmethod
-    def extract_intent_and_sentiment(self, text: str) -> dict:
+    def extract_intent_and_sentiment(self, text: str, attachments: list = None) -> dict:
+        pass
+
+    @abstractmethod
+    def draft_reply(self, text: str, intent: str, sentiment: str) -> str:
         pass
 
 class GeminiProvider(LLMProvider):
@@ -63,6 +67,13 @@ class GeminiProvider(LLMProvider):
         )
         cleaned = response.text.strip().strip('```json').strip('```')
         return json.loads(cleaned)
+
+    def draft_reply(self, text: str, intent: str, sentiment: str) -> str:
+        response = self.client.models.generate_content(
+            model=self.model,
+            contents=build_review_draft_prompt(text, intent, sentiment),
+        )
+        return response.text.strip()
 
 def get_llm() -> LLMProvider:
     return GeminiProvider()
