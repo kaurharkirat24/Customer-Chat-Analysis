@@ -4,52 +4,24 @@ from datetime import datetime, timedelta, timezone
 
 from app.db.database import get_db
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
-from app.graph import app_graph
+from app.interactions.handler import process_incoming
 from app.interactions.models import MockEmailPayload
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
 
 @router.post("/mock")
 def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
-    customer = db.query(Customer).filter(Customer.email == payload.email).first()
-    if not customer:
-        customer = Customer(email=payload.email, name=payload.name)
-        db.add(customer)
-        db.commit()
-        db.refresh(customer)
-    
-    interaction = Interaction(
-        customer_id=customer.id,
+    interaction, action_log = process_incoming(
+        db,
+        email=payload.email,
+        name=payload.name,
+        text=payload.message,
         channel="Email (Mock)",
-        original_message=payload.message
+        send_replies=False,
     )
-    db.add(interaction)
-    db.commit()
-    db.refresh(interaction)
-
-    initial_state = {
-        "interaction_id": interaction.id,
-        "text": payload.message
-    }
-    
-    final_state = app_graph.invoke(initial_state)
-
-    interaction.ai_intent = final_state.get("intent")
-    interaction.ai_sentiment = final_state.get("sentiment")
-    interaction.status = final_state.get("status", "Processed")
-    db.commit()
-
-    action_log = ActionLog(
-        interaction_id=interaction.id,
-        action_type=final_state.get("action_type"),
-        outgoing_message=final_state.get("outgoing_message"),
-        status="Success"
-    )
-    db.add(action_log)
-    db.commit()
-
+    failed = interaction.status == "Failed_AI_Analysis"
     return {
-        "message": "Processed successfully",
+        "message": "AI analysis failed" if failed else "Processed successfully",
         "interaction_id": interaction.id,
         "ai_analysis": {
             "intent": interaction.ai_intent,

@@ -133,7 +133,7 @@ backend/
 Steps (one commit each):
 
 1. [x] **Move only.** Files moved into the layout above, imports updated, behaviour and API paths unchanged. Verified with TestClient on SQLite: same 10 routes; signup/login/bad login 200/200/401; list, queue, detail and resolve endpoints return the same data.
-2. [ ] **Thin routes, one pipeline:** Gmail poller and `/ingestion/mock` both call `interactions/handler.process_incoming(...)` (the mock path skips confidence/priority/spam today). Review decision logic moves to `review/handler.py`. Sender parsing moves to `gmail/utils.py`.
+2. [x] **Thin routes, one pipeline:** Gmail poller and `/ingestion/mock` both call `interactions/handler.process_incoming(...)`, so the mock path now stores confidence/priority/feature/spam and records AI failures as `Failed_AI_Analysis` instead of returning 500. Mock messages still send no emails (`send_replies=False`). Review decisions live in `review/handler.py`; sender and MIME parsing in `gmail/utils.py`.
 3. [ ] **Response models** in each module's `models.py` for every endpoint instead of hand-built dicts; `customers/{id}` returns 404 instead of `{"error": ...}`. Fix N+1 queries (`joinedload`/`selectinload`; aggregate query for customer counts).
 4. [ ] **Rename** `/ingestion/*` → `/interactions/*` (update frontend).
 5. [ ] `human_review_node` uses the provider interface, not `llm.client` directly.

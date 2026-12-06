@@ -11,6 +11,7 @@ from loguru import logger
 from app.attachments.storage import validate_and_upload_attachment
 from app.attachments.utils import SecurityValidationException
 from app.core.config import settings
+from app.gmail.utils import extract_parts
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 
@@ -52,45 +53,12 @@ def fetch_unread_emails():
             headers = msg_data['payload'].get('headers', [])
             sender = next((h['value'] for h in headers if h['name'] == 'From'), "Unknown")
             subject = next((h['value'] for h in headers if h['name'] == 'Subject'), "No Subject")
-            
-            def extract_parts(parts, body_text="", extracted_attachments=None):
-                if extracted_attachments is None:
-                    extracted_attachments = []
-                for part in parts:
-                    mime_type = part.get('mimeType')
-                    filename = part.get('filename')
-                    
-                    if 'parts' in part:
-                        body_text, extracted_attachments = extract_parts(part['parts'], body_text, extracted_attachments)
-                    
-                    if mime_type == 'text/plain' and not filename:
-                        data = part['body'].get('data')
-                        if data:
-                            body_text += base64.urlsafe_b64decode(data).decode('utf-8') + "\n"
-                    elif filename:
-                        attachment_id = part['body'].get('attachmentId')
-                        if attachment_id:
-                            try:
-                                attachment_obj = service.users().messages().attachments().get(
-                                    userId='me', messageId=msg['id'], id=attachment_id
-                                ).execute()
-                                data = attachment_obj.get('data')
-                                if data:
-                                    file_data = base64.urlsafe_b64decode(data)
-                                    extracted_attachments.append({
-                                        "filename": filename,
-                                        "mime_type": mime_type,
-                                        "file_data": file_data
-                                    })
-                            except Exception as e:
-                                logger.error(f"Error fetching attachment {filename}: {e}")
-                return body_text, extracted_attachments
 
             body = ""
             raw_attachments = []
             
             if 'parts' in msg_data['payload']:
-                body, raw_attachments = extract_parts(msg_data['payload']['parts'])
+                body, raw_attachments = extract_parts(service, msg['id'], msg_data['payload']['parts'])
             else:
                 data = msg_data['payload']['body'].get('data')
                 if data:
