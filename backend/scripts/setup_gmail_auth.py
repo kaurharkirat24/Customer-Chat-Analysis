@@ -10,7 +10,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 from app.core.config import settings
-from services.gmail_service import SCOPES
+from app.gmail.client import SCOPES
 
 
 def main() -> None:

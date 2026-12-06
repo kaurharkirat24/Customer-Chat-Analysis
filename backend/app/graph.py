@@ -1,8 +1,29 @@
+from typing import Optional, TypedDict
+
+from langgraph.graph import END, StateGraph
 from loguru import logger
 
-from .state import GraphState
-from services.llm_factory import get_llm
-from services.gmail_service import send_email
+from app.gmail.client import send_email
+from app.llm.llm import get_llm
+from app.llm.prompts import build_review_draft_prompt
+
+
+class GraphState(TypedDict):
+    interaction_id: int
+    text: str
+    customer_email: Optional[str]
+    intent: Optional[str]
+    sentiment: Optional[str]
+    summary: Optional[str]
+    action_type: Optional[str]
+    outgoing_message: Optional[str]
+    status: Optional[str]
+    priority: Optional[str]
+    confidence_score: Optional[float]
+    feature_tag: Optional[str]
+    is_spam: Optional[bool]
+    attachments: Optional[list]
+
 
 def llm_extraction_node(state: GraphState):
     llm = get_llm()
@@ -94,16 +115,9 @@ def human_review_node(state: GraphState):
     draft_message = None
     try:
         llm = get_llm()
-        prompt = f"""You are a professional customer service agent. Draft a short, empathetic email reply 
-to the following customer message. Be helpful, concise and professional. Do NOT include subject line or greetings like "Dear Customer". 
-Just write the body of the response.
-
-Customer message:
-{state.get("text", "")}
-
-Detected intent: {state.get("intent", "Unknown")}
-Detected sentiment: {state.get("sentiment", "Unknown")}
-"""
+        prompt = build_review_draft_prompt(
+            state.get("text", ""), state.get("intent", "Unknown"), state.get("sentiment", "Unknown")
+        )
         response = llm.client.models.generate_content(
             model=llm.model,
             contents=prompt,
@@ -128,3 +142,75 @@ def default_agent_node(state: GraphState):
         "outgoing_message": reply,
         "status": "Action_Taken"
     }
+
+
+def route_intent(state: GraphState):
+    confidence = state.get("confidence_score", 1.0)
+    intent = state.get("intent", "").lower()
+    sentiment = state.get("sentiment", "").lower()
+    
+    # Low confidence or high-risk intents always go to a human.
+    if confidence < 0.75:
+        return "human_review"
+    if "refund" in intent or "legal" in intent or "compliance" in intent:
+        return "human_review"
+
+    if "security" in intent:
+        return "security"
+    elif "compliance" in intent:
+        return "compliance"
+    elif "billing" in intent:
+        return "billing"
+    elif "cancel" in intent or "downgrade" in intent:
+        return "retention"
+    elif "escalation" in intent or "vip" in intent:
+        return "escalation"
+    elif "negative" in sentiment or "frustrated" in sentiment:
+        return "frustration"
+    elif "feedback" in intent or "bug" in intent:
+        return "feedback"
+    
+    return "default"
+
+workflow = StateGraph(GraphState)
+
+workflow.add_node("llm_extractor", llm_extraction_node)
+workflow.add_node("retention", retention_agent_node)
+workflow.add_node("frustration", frustration_agent_node)
+workflow.add_node("escalation", escalation_agent_node)
+workflow.add_node("feedback", feedback_agent_node)
+workflow.add_node("security", security_agent_node)
+workflow.add_node("billing", billing_agent_node)
+workflow.add_node("compliance", compliance_agent_node)
+workflow.add_node("human_review", human_review_node)
+workflow.add_node("default", default_agent_node)
+
+workflow.set_entry_point("llm_extractor")
+
+workflow.add_conditional_edges(
+    "llm_extractor",
+    route_intent,
+    {
+        "retention": "retention",
+        "frustration": "frustration",
+        "escalation": "escalation",
+        "feedback": "feedback",
+        "security": "security",
+        "billing": "billing",
+        "compliance": "compliance",
+        "human_review": "human_review",
+        "default": "default"
+    }
+)
+
+workflow.add_edge("retention", END)
+workflow.add_edge("frustration", END)
+workflow.add_edge("escalation", END)
+workflow.add_edge("feedback", END)
+workflow.add_edge("security", END)
+workflow.add_edge("billing", END)
+workflow.add_edge("compliance", END)
+workflow.add_edge("human_review", END)
+workflow.add_edge("default", END)
+
+app_graph = workflow.compile()

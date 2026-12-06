@@ -4,7 +4,8 @@ from app.db.database import get_db
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
 from pydantic import BaseModel
 from typing import Optional
-from services.gmail_service import send_email
+from app.attachments.storage import generate_presigned_url
+from app.gmail.client import send_email
 
 router = APIRouter(prefix="/review", tags=["review"])
 
@@ -67,7 +68,6 @@ def get_review_detail(interaction_id: int, db: Session = Depends(get_db)):
         .all()
     )
 
-    from services.security_service import generate_presigned_url
     
     attachments = (
         db.query(Attachment)

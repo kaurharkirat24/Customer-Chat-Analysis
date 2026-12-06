@@ -7,7 +7,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from services.gmail_service import send_email
+from app.gmail.client import send_email
 
 tmp_dir = tempfile.mkdtemp()
 receipt_path = os.path.join(tmp_dir, "receipt.pdf")

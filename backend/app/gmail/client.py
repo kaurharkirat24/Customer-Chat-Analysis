@@ -1,5 +1,6 @@
-import os
 import base64
+import mimetypes
+import os
 from email.message import EmailMessage
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -7,6 +8,8 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from loguru import logger
 
+from app.attachments.storage import validate_and_upload_attachment
+from app.attachments.utils import SecurityValidationException
 from app.core.config import settings
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
@@ -93,8 +96,6 @@ def fetch_unread_emails():
                 if data:
                     body = base64.urlsafe_b64decode(data).decode('utf-8')
                     
-            from services.security_service import validate_and_upload_attachment, SecurityValidationException
-            
             processed_attachments = []
             if raw_attachments and not settings.storage_enabled:
                 logger.warning(
@@ -144,7 +145,6 @@ def send_email(to_address: str, subject: str, content: str, attachments: list = 
         message['Subject'] = subject
 
         if attachments:
-            import mimetypes
             for attachment_path in attachments:
                 if os.path.exists(attachment_path):
                     mime_type, _ = mimetypes.guess_type(attachment_path)

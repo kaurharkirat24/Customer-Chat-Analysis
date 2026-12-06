@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
-from graph.workflow import app_graph
+from app.graph import app_graph
 from pydantic import BaseModel
 from datetime import datetime, timedelta, timezone
 
