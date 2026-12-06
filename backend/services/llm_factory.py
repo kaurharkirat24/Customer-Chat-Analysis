@@ -4,12 +4,10 @@ import tempfile
 from abc import ABC, abstractmethod
 
 from google import genai
+from loguru import logger
 
 from app.core.config import settings
-from app.core.logging import get_logger
 from services.security_service import get_s3_client
-
-logger = get_logger(__name__)
 
 class LLMProvider(ABC):
     @abstractmethod
@@ -41,13 +39,13 @@ class GeminiProvider(LLMProvider):
                         gemini_file = self.client.files.upload(file=tmp_path, mime_type=att.get("file_type"))
                         uploaded_files.append(gemini_file)
                     except Exception as e:
-                        logger.warning("Failed to process attachment for Gemini: %s", e)
+                        logger.warning(f"Failed to process attachment for Gemini: {e}")
                     finally:
                         if tmp_path and os.path.exists(tmp_path):
                             try:
                                 os.remove(tmp_path)
                             except Exception as e:
-                                logger.warning("Failed to clean up temp file %s: %s", tmp_path, e)
+                                logger.warning(f"Failed to clean up temp file {tmp_path}: {e}")
         
         prompt = f"""
         Analyze the following customer service interaction with an Enterprise-grade lens.

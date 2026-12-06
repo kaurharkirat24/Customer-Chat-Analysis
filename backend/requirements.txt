@@ -6,6 +6,7 @@ python-multipart==0.0.30
 # Configuration & validation
 pydantic==2.13.4
 pydantic-settings==2.16.3
+loguru==0.7.3
 email-validator==2.3.0
 
 # Database

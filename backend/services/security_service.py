@@ -3,11 +3,9 @@ from uuid import uuid4
 
 import boto3
 import filetype
+from loguru import logger
 
 from app.core.config import settings
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
 
 ALLOWED_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.csv', '.txt'}
 ALLOWED_MIME_TYPES = {
@@ -108,5 +106,5 @@ def generate_presigned_url(s3_key: str, expiration: int = 3600) -> str:
         )
         return response
     except Exception as e:
-        logger.error("Error generating presigned URL: %s", e)
+        logger.error(f"Error generating presigned URL: {e}")
         return None

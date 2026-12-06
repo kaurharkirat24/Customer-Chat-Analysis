@@ -5,11 +5,9 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from loguru import logger
 
 from app.core.config import settings
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
 
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 
@@ -82,7 +80,7 @@ def fetch_unread_emails():
                                         "file_data": file_data
                                     })
                             except Exception as e:
-                                logger.error("Error fetching attachment %s: %s", filename, e)
+                                logger.error(f"Error fetching attachment {filename}: {e}")
                 return body_text, extracted_attachments
 
             body = ""
@@ -100,8 +98,7 @@ def fetch_unread_emails():
             processed_attachments = []
             if raw_attachments and not settings.storage_enabled:
                 logger.warning(
-                    "Attachment storage not configured; skipping %d attachment(s) on message %s",
-                    len(raw_attachments), msg['id'],
+                    f"Attachment storage not configured; skipping {len(raw_attachments)} attachment(s) on message {msg['id']}"
                 )
                 raw_attachments = []
             for att in raw_attachments:
@@ -109,9 +106,9 @@ def fetch_unread_emails():
                     meta = validate_and_upload_attachment(att['filename'], att['file_data'], att['mime_type'])
                     processed_attachments.append(meta)
                 except SecurityValidationException as e:
-                    logger.warning("Attachment %s failed security validation: %s", att['filename'], e)
+                    logger.warning(f"Attachment {att['filename']} failed security validation: {e}")
                 except Exception as e:
-                    logger.error("Attachment %s failed to upload: %s", att['filename'], e)
+                    logger.error(f"Attachment {att['filename']} failed to upload: {e}")
 
             service.users().messages().modify(
                 userId='me', id=msg['id'],
@@ -120,7 +117,7 @@ def fetch_unread_emails():
             
             # Skip our own outgoing mail to avoid reply loops.
             if system_address in sender.lower():
-                logger.info("Skipping email from our own mailbox to prevent a reply loop: %s", subject)
+                logger.info(f"Skipping email from our own mailbox to prevent a reply loop: {subject}")
                 continue
 
             parsed_emails.append({
@@ -133,7 +130,7 @@ def fetch_unread_emails():
             
         return parsed_emails
     except HttpError as error:
-        logger.error("An error occurred fetching emails: %s", error)
+        logger.error(f"An error occurred fetching emails: {error}")
         return []
 
 def send_email(to_address: str, subject: str, content: str, attachments: list = None):
@@ -166,5 +163,5 @@ def send_email(to_address: str, subject: str, content: str, attachments: list = 
         send_message = service.users().messages().send(userId="me", body=create_message).execute()
         return send_message
     except HttpError as error:
-        logger.error("An error occurred sending email: %s", error)
+        logger.error(f"An error occurred sending email: {error}")
         return None

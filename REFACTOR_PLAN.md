@@ -45,7 +45,7 @@ Legend: `[x]` done · `[ ]` to do. Tick items here as they land, so this file st
 ### 0.A Done
 
 - [x] `backend/app/core/config.py`: typed settings (`pydantic-settings`). Required: `DATABASE_URL`, `SECRET_KEY` (≥ 32 chars), `GEMINI_API_KEY`. Wired into DB, Gemini (model configurable), S3 (optional), Gmail (token path, poll interval, `GMAIL_ENABLED`, `SYSTEM_EMAIL_ADDRESS`, which falls back to the Gmail profile address), CORS.
-- [x] `backend/app/core/logging.py`: stdlib logging; no `print` left in app code (scripts excepted). Unused loguru `logging_config.py` removed.
+- [x] Logging: `from loguru import logger` in each module, f-string messages, no setup module. Only important events are logged (errors, warnings, key milestones). No `print` left in app code (scripts excepted).
 - [x] Removed the fake `OpenAIProvider`; `get_llm()` returns Gemini.
 - [x] Attachments are skipped with a warning when S3 isn't configured.
 - [x] `requirements.txt` pinned; removed unused `langchain`, `langchain-google-genai`, `passlib`; added `pydantic-settings`.
@@ -118,7 +118,7 @@ backend/
   scripts/                # setup_gmail_auth.py, reset_db.py, send_test_emails.py, backfill_embeddings.py
   app/
     main.py               # app factory, lifespan (replaces @app.on_event), routers, CORS from config
-    core/                 # config.py, logging.py, security.py (JWT + bcrypt; replaces services/auth.py)
+    core/                 # config.py, security.py (JWT + bcrypt; replaces services/auth.py)
     db/                   # session.py (engine, SessionLocal, get_db), base.py, init_db.py
     models/               # customer.py, interaction.py, action_log.py, attachment.py, user.py, embedding.py
     schemas/              # Pydantic request/response models for every endpoint

@@ -1,9 +1,8 @@
-from app.core.logging import get_logger
+from loguru import logger
+
 from .state import GraphState
 from services.llm_factory import get_llm
 from services.gmail_service import send_email
-
-logger = get_logger(__name__)
 
 def llm_extraction_node(state: GraphState):
     llm = get_llm()
@@ -24,7 +23,7 @@ def retention_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Important: Your Account Request", reply)
         except Exception as e:
-            logger.error("Failed to send email: %s", e)
+            logger.error(f"Failed to send email: {e}")
 
     return {
         "action_type": "Retention_Offer_Sent",
@@ -39,7 +38,7 @@ def frustration_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Apology from CX Flow", reply)
         except Exception as e:
-            logger.error("Failed to send email: %s", e)
+            logger.error(f"Failed to send email: {e}")
 
     return {
         "action_type": "Frustration_Apology_Sent",
@@ -54,7 +53,7 @@ def escalation_agent_node(state: GraphState):
         try:
             send_email(state["customer_email"], "Support Escalation Notice", reply)
         except Exception as e:
-            logger.error("Failed to send email: %s", e)
+            logger.error(f"Failed to send email: {e}")
 
     return {
         "action_type": "VIP_Escalation",
@@ -111,7 +110,7 @@ Detected sentiment: {state.get("sentiment", "Unknown")}
         )
         draft_message = response.text.strip()
     except Exception as e:
-        logger.warning("Failed to generate draft for human review: %s", e)
+        logger.warning(f"Failed to generate draft for human review: {e}")
 
     if not draft_message:
         draft_message = "Thank you for reaching out. We have received your message and a team member will review and respond shortly."

@@ -1,11 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
 
 from app.core.config import settings
-from app.core.logging import setup_logging, get_logger
-
-setup_logging()
-logger = get_logger(__name__)
 
 import models
 
@@ -43,7 +40,7 @@ def sync_poll_and_process():
     try:
         emails = fetch_unread_emails()
     except Exception as e:
-        logger.warning("Gmail polling skipped: %s", e)
+        logger.warning(f"Gmail polling skipped: {e}")
         emails = []
 
     if emails:
@@ -113,10 +110,10 @@ def sync_poll_and_process():
                     )
                     db.add(action_log)
                     db.commit()
-                    logger.info("Processed email from %s -> intent: %s", clean_email, interaction.ai_intent)
+                    logger.info(f"Processed email from {clean_email} -> intent: {interaction.ai_intent}")
                 
                 except Exception as ai_err:
-                    logger.exception("AI pipeline error for %s: %s", email_data.get('sender'), ai_err)
+                    logger.exception(f"AI pipeline error for {email_data.get('sender')}: {type(ai_err).__name__}: {ai_err}")
                     try:
                         if 'interaction' in locals() and interaction.id:
                             interaction.ai_intent = "Pipeline_Error"
@@ -133,19 +130,19 @@ def sync_poll_and_process():
                             db.add(action_log)
                             db.commit()
                     except Exception as fallback_err:
-                        logger.error("Failed to save fallback error state: %s", fallback_err)
+                        logger.error(f"Failed to save fallback error state: {fallback_err}")
                         db.rollback()
                     
         finally:
             db.close()
 
 async def gmail_polling_task():
-    logger.info("Started background Gmail polling task (every %ss)", settings.gmail_poll_interval_seconds)
+    logger.info(f"Started background Gmail polling task (every {settings.gmail_poll_interval_seconds}s)")
     while True:
         try:
             await asyncio.to_thread(sync_poll_and_process)
         except Exception as e:
-            logger.exception("Error in Gmail polling loop: %s", e)
+            logger.exception(f"Error in Gmail polling loop: {type(e).__name__}: {e}")
 
         await asyncio.sleep(settings.gmail_poll_interval_seconds)
 

@@ -49,9 +49,6 @@ class Settings(BaseSettings):
     aws_default_region: Optional[str] = None
     aws_s3_bucket_name: Optional[str] = None
 
-    # --- Logging ---
-    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -63,11 +60,6 @@ class Settings(BaseSettings):
     @classmethod
     def _resolve_from_backend_dir(cls, value: Path) -> Path:
         return value if value.is_absolute() else BACKEND_DIR / value
-
-    @field_validator("log_level", mode="before")
-    @classmethod
-    def _upper_log_level(cls, value: object) -> object:
-        return value.upper() if isinstance(value, str) else value
 
     @property
     def storage_enabled(self) -> bool:
