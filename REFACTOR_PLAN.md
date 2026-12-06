@@ -38,6 +38,33 @@ Legend: `[x]` done · `[ ]` to do. Tick items here as they land, so this file st
 3. Smoke test: `docker compose up --build`, sign up/log in, `POST /api/interactions/mock`, check dashboard + review queue + interaction detail.
 4. Tick the items in this file.
 
+## E2E test findings (2026-12-06)
+
+Full stack in Docker (separate project, fresh DB, `GMAIL_ENABLED=false`), real Gemini, UI driven in headless Chrome. Working: signup/login/logout, mock ingestion for 8 intents (classification and routing correct), dashboard, interactions list + filters + spam tab, detail, review queue, self-resolve / reject / approve, customers, 404s, redirects. No JS errors; backend logs clean.
+Not covered: real Gmail polling and sending, S3 attachments, JWT expiry.
+
+High
+- [x] **AI draft promises actions nobody took** ("I have processed a full refund ... 3 to 5 business days"). Fixed: the draft prompt forbids claiming actions or promising refunds, credits, deadlines or outcomes. Re-tested with real Gemini on two refund requests: drafts only acknowledge and say the team will follow up.
+- [x] **Spam still gets an auto-reply.** Fixed: `route_intent` sends `is_spam=True` to a `spam` node first (`Spam_Ignored`, status `Spam`, no outgoing message or email).
+- [x] **API is open.** Fixed: `app/auth/dependencies.py::get_current_user` on the interactions, review and customers routers (only `/auth/*` and `/health` stay open). Frontend `src/api.js::apiFetch` sends the token; a 401 clears it and returns to login. `resolved_by` now comes from the logged-in user. Tokens use `ACCESS_TOKEN_EXPIRE_MINUTES` (were hard-coded 15 min).
+- [x] **Gmail polling is on by default.** Fixed: `GMAIL_ENABLED=false` in `.env` and `.env.example` (set `true` to process the real inbox).
+
+UI → Phase 4
+- [ ] Signup validation errors show `[object Object]` (422 `detail` is a list).
+- [ ] `/interactions/<missing id>` renders an empty detail page instead of "Interaction not found" (the 404 body is treated as data).
+- [ ] Clicking a customer opens `/interactions?search=<email>`, but the Interactions page ignores the URL param and shows everything.
+- [ ] A failed resolve (e.g. email send 500) is silently ignored: no error shown.
+- [ ] Dashboard metrics are computed in the browser from the 100-row list, so they are wrong past 100 interactions; spam is counted; "Auto-resolved" counts escalated and finance-pending items. Needs a backend stats endpoint.
+- [ ] Not responsive: on a phone-width screen the sidebar takes most of the width and the content is cut off.
+- [ ] Customers page shows only the first 20 (no pagination controls); the heading counts the page, not `total`.
+- [ ] Status filter lacks `Re_Routed`, `Failed_AI_Analysis`, `Processed`; Interactions timeframe lacks "Past 1 Year" (Dashboard has it).
+
+Backend (low)
+- [ ] No password rules: a 1-character password is accepted at signup. → Phase 3
+- [ ] Approve on a customer without a valid email logs `Human_Approved_Send` / `Resolved` although nothing was sent. → Phase 3 #6
+- [ ] `/interactions/mock` accepts any string as `email` (use `EmailStr`).
+- [ ] Billing node sets status `Pending`, the same value as "not processed yet"; use a distinct status (e.g. `Escalated` or `Awaiting_Finance`). → Phase 3 #2
+
 ---
 
 ## Phase 0 — Housekeeping & configuration ✅
@@ -60,7 +87,7 @@ Legend: `[x]` done · `[ ]` to do. Tick items here as they land, so this file st
 ### 0.B Deferred leftovers (non-breaking; do after Phase 4 once the structure settles)
 
 Leftovers:
-- [ ] JWT expiry: `app/auth/utils.py::create_access_token` ignores `ACCESS_TOKEN_EXPIRE_MINUTES` and defaults to 15 min. Use the setting (config says it's wired; it isn't).
+- [x] JWT expiry: `create_access_token` now uses `ACCESS_TOKEN_EXPIRE_MINUTES` (done with route protection).
 - [ ] Remove unused `OPENAI_API_KEY` from the local root `.env` (nothing reads it).
 - [ ] `requirements.txt`: drop `httpx` (never imported; `google-genai` pulls it in itself).
 - [ ] Scripts: remove the `sys.path.insert(...)` hacks (not needed with `python -m scripts.<name>`). In `send_test_emails.py`, create the temp files inside `main()`, not at import.
@@ -163,11 +190,13 @@ Steps (one commit each):
 
 ## Phase 3 — Correctness & security fixes
 
-1. [ ] **Protect the API:** `get_current_user` dependency on every route except `/auth/login`, `/auth/signup`, `/health`. Use the logged-in user as `resolved_by` instead of trusting the request body. Consider disabling open signup (config flag).
+1. [x] **Protect the API:** `get_current_user` on every route except `/auth/*` and `/health`; `resolved_by` from the logged-in user.
+   - [ ] Consider disabling open signup (config flag).
 2. **Status values:**
    - [x] `interactions.status` is plain `VARCHAR` (was a native Postgres enum accepting only 5 values, so auto-handled interactions failed to save). `Interaction.StatusEnum` lists all 10 values the code writes. Existing DBs are converted automatically at startup by `_upgrade_status_column()` in `app/db/init_db.py` (idempotent; maps old names like `PENDING` → `Pending`). Remove it when migrations land.
-   - [ ] Validate status in Python (reject unknown values); add `Spam`; the enum lives in `app/db/schemas.py`.
-3. [ ] **Spam handling:** route `is_spam=True` to a `spam` node that takes no outbound action (today spam can still trigger auto-reply emails).
+   - [x] `Spam` status added.
+   - [ ] Validate status in Python (reject unknown values); the enum lives in `app/db/schemas.py`.
+3. [x] **Spam handling:** `is_spam=True` goes to a `spam` node that takes no outbound action.
 4. [ ] **LLM output validation:** parse Gemini JSON into a Pydantic model with allowed values + safe defaults; fix `.strip('```json')` (strips characters, not a prefix).
 5. Gmail reliability:
    - [ ] Mark email as read only after it has been persisted.
@@ -177,18 +206,19 @@ Steps (one commit each):
 7. [x] **S3 optional:** skip upload/Gemini file attach with a warning when storage isn't configured (done in Phase 0).
 8. Misc:
    - [ ] `Attachment.created_at` default evaluated at import time → `server_default=func.now()`, `DateTime(timezone=True)`.
-   - [ ] JWT expiry uses `ACCESS_TOKEN_EXPIRE_MINUTES` (do it here, together with route protection; also listed in 0.B).
+   - [x] JWT expiry uses `ACCESS_TOKEN_EXPIRE_MINUTES`.
    - [x] No `create_all` side effect on import: `init_db()` runs at startup (Phase 2 step 1).
    - [ ] Validate query params with enums/`Literal` (`timeframe`, `decision`) instead of free strings.
 
 ## Phase 4 — Frontend cleanup
 
-- [ ] One API client (`src/api/client.js`): base URL from config, attaches `Authorization` header, on 401 clears token and redirects to login. Today every page calls `fetch` directly and none sends the token.
+- [x] One API helper (`src/api.js::apiFetch`): base URL from config, sends the `Authorization` header, on 401 clears the token and redirects to login. Used by every page except Login.
 - [ ] Auth context/hook instead of reading `localStorage` in `App.jsx` (currently evaluated once per render tree); one `ProtectedRoute` instead of five copies of the ternary.
 - [x] Vite dev proxy `/api` so dev and Docker use the same paths (done in Phase 0).
 - [x] API base URL from one place (`src/config.js`, done in Phase 0).
 - [ ] Shared constants (statuses, priorities, colors) and reusable components (badges, tables, filters) extracted from pages.
-- [ ] `resolved_by` no longer sent from the client; user name from the auth context instead of `jwtDecode` in each page.
+- [x] `resolved_by` no longer sent from the client (server uses the logged-in user).
+- [ ] User name from an auth context instead of `jwtDecode` in `Dashboard.jsx`.
 - [ ] Folder layout: `src/api/`, `src/auth/`, `src/components/`, `src/pages/`, `src/constants/`, `src/styles/`.
 
 ## Phase 5 — pgvector RAG

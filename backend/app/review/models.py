@@ -8,7 +8,6 @@ class ResolveRequest(BaseModel):
     edited_message: str | None = None
     resolution_note: str | None = None
     reassign_to: str | None = None  # intent to re-route to on reject
-    resolved_by: str | None = None
 
 
 class ResolveResult(BaseModel):

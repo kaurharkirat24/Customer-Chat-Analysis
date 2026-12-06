@@ -11,7 +11,7 @@ class EmailSendError(Exception):
     pass
 
 
-def resolve(db: Session, interaction: Interaction, req: ResolveRequest) -> None:
+def resolve(db: Session, interaction: Interaction, req: ResolveRequest, resolved_by: str) -> None:
     """Apply a reviewer's decision to an interaction and record it in the action log."""
     customer = db.query(Customer).filter(Customer.id == interaction.customer_id).first()
 
@@ -28,7 +28,7 @@ def resolve(db: Session, interaction: Interaction, req: ResolveRequest) -> None:
                 raise EmailSendError(str(e)) from e
 
         interaction.status = "Resolved"
-        interaction.resolved_by = req.resolved_by
+        interaction.resolved_by = resolved_by
         db.commit()
 
         action_log = ActionLog(
@@ -42,7 +42,7 @@ def resolve(db: Session, interaction: Interaction, req: ResolveRequest) -> None:
 
     elif req.decision == "self_resolved":
         interaction.status = "Resolved_By_Human"
-        interaction.resolved_by = req.resolved_by
+        interaction.resolved_by = resolved_by
         interaction.resolution_note = req.resolution_note or "Resolved manually by agent."
         db.commit()
 
@@ -57,7 +57,7 @@ def resolve(db: Session, interaction: Interaction, req: ResolveRequest) -> None:
 
     else:
         interaction.status = "Re_Routed"
-        interaction.resolved_by = req.resolved_by
+        interaction.resolved_by = resolved_by
         interaction.resolution_note = req.resolution_note or f"Rejected and re-routed to: {req.reassign_to}"
         db.commit()
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Filter, MessageSquare, Paperclip } from 'lucide-react';
 
-import { API_BASE_URL as API } from '../config';
+import { apiFetch } from '../api';
 
 const Interactions = () => {
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ const Interactions = () => {
     if (statusFilter) params.append('status', statusFilter);
     if (priorityFilter) params.append('priority', priorityFilter);
 
-    fetch(`${API}/interactions/?${params.toString()}`)
+    apiFetch(`/interactions/?${params.toString()}`)
       .then(res => res.json())
       .then(data => setInteractions(data))
       .catch(err => console.error(err));

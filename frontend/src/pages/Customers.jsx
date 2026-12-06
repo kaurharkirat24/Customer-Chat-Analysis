@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Users, Search } from 'lucide-react';
 
-import { API_BASE_URL as API } from '../config';
+import { apiFetch } from '../api';
 
 const Customers = () => {
   const navigate = useNavigate();
@@ -11,7 +11,7 @@ const Customers = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API}/customers/`)
+    apiFetch('/customers/')
       .then(res => res.json())
       .then(data => { setCustomers(data.customers); setLoading(false); })
       .catch(err => { console.error(err); setLoading(false); });

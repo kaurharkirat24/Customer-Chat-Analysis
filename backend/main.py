@@ -1,9 +1,10 @@
 import asyncio
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
+from app.auth.dependencies import get_current_user
 from app.auth.routes import router as auth_router
 from app.core.config import settings
 from app.customers.routes import router as customers_router
@@ -23,9 +24,11 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api")
-app.include_router(interactions_router, prefix="/api")
-app.include_router(review_router, prefix="/api")
-app.include_router(customers_router, prefix="/api")
+
+protected = [Depends(get_current_user)]
+app.include_router(interactions_router, prefix="/api", dependencies=protected)
+app.include_router(review_router, prefix="/api", dependencies=protected)
+app.include_router(customers_router, prefix="/api", dependencies=protected)
 
 
 @app.get("/health")

@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Send, UserCheck, RotateCcw, Clock, Bot, User, ShieldCheck, Paperclip, FileText, Image as ImageIcon, FileVideo, FileAudio, FileCode, FileArchive } from 'lucide-react';
-import { jwtDecode } from 'jwt-decode';
 
-import { API_BASE_URL as API } from '../config';
+import { apiFetch } from '../api';
 
 const InteractionDetail = () => {
   const { id } = useParams();
@@ -16,16 +15,8 @@ const InteractionDetail = () => {
   const [reassignTo, setReassignTo] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const getUserEmail = () => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      try { return jwtDecode(token).sub || 'agent'; } catch { return 'agent'; }
-    }
-    return 'agent';
-  };
-
   useEffect(() => {
-    fetch(`${API}/review/${id}`)
+    apiFetch(`/review/${id}`)
       .then(res => res.json())
       .then(data => {
         setDetail(data);
@@ -44,7 +35,6 @@ const InteractionDetail = () => {
     try {
       const body = {
         decision,
-        resolved_by: getUserEmail(),
       };
       if (decision === 'approve') body.edited_message = editedMessage;
       if (decision === 'self_resolved') body.resolution_note = resolutionNote;
@@ -53,14 +43,14 @@ const InteractionDetail = () => {
         body.resolution_note = resolutionNote;
       }
 
-      const res = await fetch(`${API}/review/${id}/resolve`, {
+      const res = await apiFetch(`/review/${id}/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
 
       if (res.ok) {
-        const updated = await fetch(`${API}/review/${id}`).then(r => r.json());
+        const updated = await apiFetch(`/review/${id}`).then(r => r.json());
         setDetail(updated);
       }
     } catch (err) {

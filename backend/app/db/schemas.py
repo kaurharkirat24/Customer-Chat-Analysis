@@ -63,6 +63,7 @@ class Interaction(Base):
         RESOLVED_BY_HUMAN = "Resolved_By_Human"
         RE_ROUTED = "Re_Routed"
         FAILED_AI_ANALYSIS = "Failed_AI_Analysis"
+        SPAM = "Spam"
 
     class PriorityEnum(str, enum.Enum):
         P0 = "P0"

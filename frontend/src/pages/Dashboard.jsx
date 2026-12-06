@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Activity, Users, AlertTriangle, CheckCircle, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
-import { API_BASE_URL } from '../config';
+import { apiFetch } from '../api';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ const Dashboard = () => {
       } catch (e) { console.error("Invalid token", e); }
     }
 
-    fetch(`${API_BASE_URL}/interactions/?timeframe=${timeframe}`)
+    apiFetch(`/interactions/?timeframe=${timeframe}`)
       .then(res => res.json())
       .then(data => setRecentInteractions(data))
       .catch(err => console.error("Error fetching interactions:", err));

@@ -32,6 +32,11 @@ def build_review_draft_prompt(text: str, intent: str, sentiment: str) -> str:
 to the following customer message. Be helpful, concise and professional. Do NOT include subject line or greetings like "Dear Customer". 
 Just write the body of the response.
 
+Rules (a human agent reviews this draft before it is sent):
+- Never state or imply that an action has been taken (refund issued, account changed, data deleted, issue fixed).
+- Never promise refunds, credits, compensation, deadlines or outcomes.
+- Instead, acknowledge the request and say the team is reviewing it and will follow up.
+
 Customer message:
 {text}
 

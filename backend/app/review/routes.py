@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.attachments.storage import generate_presigned_url
+from app.auth.dependencies import get_current_user
 from app.db.database import get_db
-from app.db.schemas import Interaction
+from app.db.schemas import Interaction, InternalUser
 from app.review.handler import DECISIONS, EmailSendError, resolve
 from app.review.models import (
     ActionHistoryItem,
@@ -115,7 +116,12 @@ def get_review_detail(interaction_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{interaction_id}/resolve", response_model=ResolveResult)
-def resolve_interaction(interaction_id: int, req: ResolveRequest, db: Session = Depends(get_db)):
+def resolve_interaction(
+    interaction_id: int,
+    req: ResolveRequest,
+    db: Session = Depends(get_db),
+    user: InternalUser = Depends(get_current_user),
+):
     """Human resolves a pending review item."""
     interaction = db.query(Interaction).filter(Interaction.id == interaction_id).first()
     if not interaction:
@@ -125,7 +131,7 @@ def resolve_interaction(interaction_id: int, req: ResolveRequest, db: Session = 
         raise HTTPException(status_code=400, detail="Invalid decision. Must be: approve, self_resolved, or reject.")
 
     try:
-        resolve(db, interaction, req)
+        resolve(db, interaction, req, resolved_by=user.email)
     except EmailSendError as e:
         raise HTTPException(status_code=500, detail=f"Failed to send email: {e}")
 

@@ -135,6 +135,13 @@ def human_review_node(state: GraphState):
         "status": "Draft_Pending_Approval"
     }
 
+def spam_node(state: GraphState):
+    return {
+        "action_type": "Spam_Ignored",
+        "outgoing_message": None,
+        "status": "Spam"
+    }
+
 def default_agent_node(state: GraphState):
     reply = "Thank you for reaching out. We have received your message and will get back to you shortly."
     return {
@@ -148,7 +155,10 @@ def route_intent(state: GraphState):
     confidence = state.get("confidence_score", 1.0)
     intent = state.get("intent", "").lower()
     sentiment = state.get("sentiment", "").lower()
-    
+
+    if state.get("is_spam"):
+        return "spam"
+
     # Low confidence or high-risk intents always go to a human.
     if confidence < 0.75:
         return "human_review"
@@ -183,6 +193,7 @@ workflow.add_node("security", security_agent_node)
 workflow.add_node("billing", billing_agent_node)
 workflow.add_node("compliance", compliance_agent_node)
 workflow.add_node("human_review", human_review_node)
+workflow.add_node("spam", spam_node)
 workflow.add_node("default", default_agent_node)
 
 workflow.set_entry_point("llm_extractor")
@@ -199,6 +210,7 @@ workflow.add_conditional_edges(
         "billing": "billing",
         "compliance": "compliance",
         "human_review": "human_review",
+        "spam": "spam",
         "default": "default"
     }
 )
@@ -211,6 +223,7 @@ workflow.add_edge("security", END)
 workflow.add_edge("billing", END)
 workflow.add_edge("compliance", END)
 workflow.add_edge("human_review", END)
+workflow.add_edge("spam", END)
 workflow.add_edge("default", END)
 
 app_graph = workflow.compile()
