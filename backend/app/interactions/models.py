@@ -37,3 +37,10 @@ class InteractionListItem(BaseModel):
     has_attachments: bool
     attachment_names: list[str | None]
     created_at: datetime | None
+
+
+class DashboardStats(BaseModel):
+    total: int
+    churn_risk: int
+    auto_resolved_percent: int
+    review_queue: int

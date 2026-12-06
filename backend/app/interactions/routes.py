@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.database import get_db
 from app.db.schemas import Customer, Interaction
 from app.interactions.handler import process_incoming
-from app.interactions.models import AIAnalysis, InteractionListItem, MockEmailPayload, MockIngestResult
+from app.interactions.models import AIAnalysis, DashboardStats, InteractionListItem, MockEmailPayload, MockIngestResult
 from app.interactions.utils import message_preview, timeframe_start
 
 router = APIRouter(prefix="/interactions", tags=["interactions"])
@@ -26,6 +27,32 @@ def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
         interaction_id=interaction.id,
         ai_analysis=AIAnalysis(intent=interaction.ai_intent, sentiment=interaction.ai_sentiment),
         action_taken=action_log.action_type,
+    )
+
+
+@router.get("/stats", response_model=DashboardStats)
+def get_dashboard_stats(timeframe: str = "all", db: Session = Depends(get_db)):
+    """Dashboard numbers over all non-spam interactions; the review queue ignores the timeframe."""
+    not_spam = db.query(Interaction).filter(Interaction.is_spam.isnot(True))
+    in_timeframe = not_spam
+    since = timeframe_start(timeframe)
+    if since:
+        in_timeframe = in_timeframe.filter(Interaction.created_at >= since)
+
+    total = in_timeframe.count()
+    churn_risk = in_timeframe.filter(or_(
+        Interaction.ai_intent.ilike("%cancel%"),
+        Interaction.ai_intent.ilike("%downgrade%"),
+        Interaction.ai_sentiment.ilike("%negative%"),
+        Interaction.ai_sentiment.ilike("%frustrat%"),
+    )).count()
+    auto_resolved = in_timeframe.filter(Interaction.status.in_(["Action_Taken", "Logged"])).count()
+
+    return DashboardStats(
+        total=total,
+        churn_risk=churn_risk,
+        auto_resolved_percent=round(100 * auto_resolved / total) if total else 0,
+        review_queue=not_spam.filter(Interaction.status == "Draft_Pending_Approval").count(),
     )
 
 
