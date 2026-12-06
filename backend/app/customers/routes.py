@@ -10,16 +10,20 @@ router = APIRouter(prefix="/customers", tags=["customers"])
 
 
 @router.get("/", response_model=CustomerPage)
-def get_all_customers(page: int = 1, page_size: int = 20, db: Session = Depends(get_db)):
+def get_all_customers(page: int = 1, page_size: int = 20, search: str = "", db: Session = Depends(get_db)):
     """Paginated customers with interaction count and last interaction (page_size max 100)."""
     if page < 1:
         page = 1
     if page_size < 1 or page_size > 100:
         page_size = 20
 
-    total = db.query(func.count(Customer.id)).scalar()
+    query = db.query(Customer)
+    if search:
+        query = query.filter(Customer.email.ilike(f"%{search}%") | Customer.name.ilike(f"%{search}%"))
+
+    total = query.count()
     customers = (
-        db.query(Customer)
+        query
         .order_by(Customer.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

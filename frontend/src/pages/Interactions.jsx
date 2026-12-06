@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Filter, MessageSquare, Paperclip } from 'lucide-react';
 
 import { apiFetch } from '../api';
 
 const Interactions = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [interactions, setInteractions] = useState([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [timeframe, setTimeframe] = useState('all');
@@ -88,12 +89,15 @@ const Interactions = () => {
         <select className="input-field" style={{ width: 'auto', cursor: 'pointer', appearance: 'auto' }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">All Statuses</option>
           <option value="Pending">Pending</option>
+          <option value="Processed">Processed</option>
           <option value="Action_Taken">Action Taken</option>
           <option value="Escalated">Escalated</option>
           <option value="Logged">Logged</option>
           <option value="Draft_Pending_Approval">Pending Review</option>
           <option value="Resolved">Resolved</option>
           <option value="Resolved_By_Human">Resolved by Human</option>
+          <option value="Re_Routed">Re-routed</option>
+          <option value="Failed_AI_Analysis">Failed AI Analysis</option>
         </select>
         <select className="input-field" style={{ width: 'auto', cursor: 'pointer', appearance: 'auto' }} value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}>
           <option value="">All Priorities</option>
@@ -108,6 +112,7 @@ const Interactions = () => {
           <option value="1d">Past 24 Hours</option>
           <option value="15d">Past 15 Days</option>
           <option value="30d">Past 30 Days</option>
+          <option value="1y">Past 1 Year</option>
         </select>
       </div>
 

@@ -5,7 +5,7 @@ from app.attachments.storage import generate_presigned_url
 from app.auth.dependencies import get_current_user
 from app.db.database import get_db
 from app.db.schemas import Interaction, InternalUser
-from app.review.handler import DECISIONS, EmailSendError, resolve
+from app.review.handler import DECISIONS, EmailSendError, NoCustomerEmail, resolve
 from app.review.models import (
     ActionHistoryItem,
     AttachmentItem,
@@ -132,6 +132,8 @@ def resolve_interaction(
 
     try:
         resolve(db, interaction, req, resolved_by=user.email)
+    except NoCustomerEmail as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except EmailSendError as e:
         raise HTTPException(status_code=500, detail=f"Failed to send email: {e}")
 

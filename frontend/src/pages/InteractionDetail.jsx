@@ -14,11 +14,13 @@ const InteractionDetail = () => {
   const [resolutionNote, setResolutionNote] = useState('');
   const [reassignTo, setReassignTo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [resolveError, setResolveError] = useState('');
 
   useEffect(() => {
     apiFetch(`/review/${id}`)
-      .then(res => res.json())
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
+        if (!data) { setLoading(false); return; }
         setDetail(data);
         // Pre-fill draft message from the last action log
         const lastLog = data.action_history?.[data.action_history.length - 1];
@@ -32,6 +34,7 @@ const InteractionDetail = () => {
 
   const handleResolve = async (decision) => {
     setSubmitting(true);
+    setResolveError('');
     try {
       const body = {
         decision,
@@ -52,9 +55,13 @@ const InteractionDetail = () => {
       if (res.ok) {
         const updated = await apiFetch(`/review/${id}`).then(r => r.json());
         setDetail(updated);
+      } else {
+        const { detail } = await res.json().catch(() => ({}));
+        setResolveError(typeof detail === 'string' ? detail : 'Could not resolve this interaction.');
       }
     } catch (err) {
       console.error(err);
+      setResolveError('Could not reach the server.');
     }
     setSubmitting(false);
   };
@@ -190,6 +197,12 @@ const InteractionDetail = () => {
           <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldCheck size={20} color="var(--warning)" /> Human Review Required
           </h3>
+
+          {resolveError && (
+            <div style={{ padding: '12px 16px', marginBottom: '16px', borderRadius: '8px', background: '#FEF2F2', color: 'var(--danger)', fontSize: '14px' }}>
+              {resolveError}
+            </div>
+          )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div style={{ padding: '20px', background: '#F8FAFC', borderRadius: '8px', border: '1px solid var(--border)' }}>

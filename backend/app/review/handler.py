@@ -11,6 +11,10 @@ class EmailSendError(Exception):
     pass
 
 
+class NoCustomerEmail(Exception):
+    pass
+
+
 def resolve(db: Session, interaction: Interaction, req: ResolveRequest, resolved_by: str) -> None:
     """Apply a reviewer's decision to an interaction and record it in the action log."""
     customer = db.query(Customer).filter(Customer.id == interaction.customer_id).first()
@@ -21,11 +25,14 @@ def resolve(db: Session, interaction: Interaction, req: ResolveRequest, resolved
             existing_log = db.query(ActionLog).filter(ActionLog.interaction_id == interaction.id).first()
             message_to_send = existing_log.outgoing_message if existing_log else "Thank you for reaching out."
 
-        if customer and customer.email and "@" in customer.email:
-            try:
-                send_email(customer.email, "Re: Your Recent Request", message_to_send)
-            except Exception as e:
-                raise EmailSendError(str(e)) from e
+        if not (customer and customer.email and "@" in customer.email):
+            raise NoCustomerEmail("Customer has no valid email address; use self-resolve instead.")
+        try:
+            sent = send_email(customer.email, "Re: Your Recent Request", message_to_send)
+        except Exception as e:
+            raise EmailSendError(str(e)) from e
+        if sent is None:
+            raise EmailSendError("Gmail did not accept the message.")
 
         interaction.status = "Resolved"
         interaction.resolved_by = resolved_by

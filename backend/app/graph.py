@@ -101,7 +101,7 @@ def billing_agent_node(state: GraphState):
     return {
         "action_type": "Billing_Review_Requested",
         "outgoing_message": "Internal Action: Passed to finance team.",
-        "status": "Pending"
+        "status": "Escalated"
     }
 
 def compliance_agent_node(state: GraphState):

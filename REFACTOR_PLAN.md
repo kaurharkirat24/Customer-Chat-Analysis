@@ -50,20 +50,20 @@ High
 - [x] **Gmail polling is on by default.** Fixed: `GMAIL_ENABLED=false` in `.env` and `.env.example` (set `true` to process the real inbox).
 
 UI → Phase 4
-- [ ] Signup validation errors show `[object Object]` (422 `detail` is a list).
-- [ ] `/interactions/<missing id>` renders an empty detail page instead of "Interaction not found" (the 404 body is treated as data).
-- [ ] Clicking a customer opens `/interactions?search=<email>`, but the Interactions page ignores the URL param and shows everything.
-- [ ] A failed resolve (e.g. email send 500) is silently ignored: no error shown.
+- [x] Signup validation errors show `[object Object]`. Fixed: Login joins the 422 `msg` values.
+- [x] `/interactions/<missing id>` renders an empty detail page. Fixed: non-OK responses show "Interaction not found."
+- [x] Clicking a customer showed all interactions. Fixed: Interactions reads `?search=` from the URL.
+- [x] A failed resolve was silently ignored. Fixed: the error message is shown in the review panel.
 - [ ] Dashboard metrics are computed in the browser from the 100-row list, so they are wrong past 100 interactions; spam is counted; "Auto-resolved" counts escalated and finance-pending items. Needs a backend stats endpoint.
 - [ ] Not responsive: on a phone-width screen the sidebar takes most of the width and the content is cut off.
-- [ ] Customers page shows only the first 20 (no pagination controls); the heading counts the page, not `total`.
-- [ ] Status filter lacks `Re_Routed`, `Failed_AI_Analysis`, `Processed`; Interactions timeframe lacks "Past 1 Year" (Dashboard has it).
+- [x] Customers page showed only the first 20. Fixed: Previous/Next paging, heading uses `total`, search runs on the server (`GET /customers/?search=`) across all pages.
+- [x] Status filter lacked `Re_Routed`, `Failed_AI_Analysis`, `Processed`; timeframe lacked "Past 1 Year". Fixed (spam stays in the Spam tab).
 
 Backend (low)
-- [ ] No password rules: a 1-character password is accepted at signup. → Phase 3
-- [ ] Approve on a customer without a valid email logs `Human_Approved_Send` / `Resolved` although nothing was sent. → Phase 3 #6
-- [ ] `/interactions/mock` accepts any string as `email` (use `EmailStr`).
-- [ ] Billing node sets status `Pending`, the same value as "not processed yet"; use a distinct status (e.g. `Escalated` or `Awaiting_Finance`). → Phase 3 #2
+- [x] No password rules. Fixed: minimum 8 characters (`UserCreate`, plus `minLength` on the signup form).
+- [x] Approve without a valid customer email logged a send. Fixed: returns 400 ("use self-resolve instead"); a `None` result from `send_email` is now a failure (500), so approve only logs `Human_Approved_Send` when Gmail accepted the message.
+- [x] `/interactions/mock` accepted any string as `email`. Fixed: `EmailStr`.
+- [x] Billing node set status `Pending`. Fixed: `Escalated` (handed to finance).
 
 ---
 
@@ -203,6 +203,7 @@ Steps (one commit each):
    - [x] System mailbox address from config (done in Phase 0).
    - [ ] Dedupe by Gmail message id (store `external_id` on Interaction).
 6. [ ] **Outbound email:** `send_email` swallows `HttpError` and returns `None`, so ActionLog is always `"Success"`. Raise, and record real success/failure.
+   - [x] Approve path checks the result (E2E fix). Graph auto-reply nodes still log `Success` regardless.
 7. [x] **S3 optional:** skip upload/Gemini file attach with a warning when storage isn't configured (done in Phase 0).
 8. Misc:
    - [ ] `Attachment.created_at` default evaluated at import time → `server_default=func.now()`, `DateTime(timezone=True)`.

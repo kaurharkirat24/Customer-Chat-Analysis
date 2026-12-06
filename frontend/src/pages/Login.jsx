@@ -39,8 +39,9 @@ const Login = () => {
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.detail || 'Authentication failed');
+        const { detail } = await res.json();
+        // 422 validation errors come back as a list of {msg}
+        throw new Error(Array.isArray(detail) ? detail.map(d => d.msg).join('. ') : detail || 'Authentication failed');
       }
 
       const data = await res.json();
@@ -93,7 +94,7 @@ const Login = () => {
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', color: 'var(--text-muted)' }}>Password</label>
             <div style={{ position: 'relative' }}>
               <Key size={18} style={{ position: 'absolute', left: '12px', top: '14px', color: 'var(--text-muted)' }} />
-              <input type="password" className="input-field" style={{ paddingLeft: '40px' }} placeholder="••••••••" required onChange={(e) => setPassword(e.target.value)} />
+              <input type="password" className="input-field" style={{ paddingLeft: '40px' }} placeholder="••••••••" required minLength={isSignUp ? 8 : undefined} onChange={(e) => setPassword(e.target.value)} />
             </div>
           </div>
 
