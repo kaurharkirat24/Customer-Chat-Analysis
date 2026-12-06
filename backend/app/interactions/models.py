@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 
@@ -5,3 +7,33 @@ class MockEmailPayload(BaseModel):
     email: str
     name: str
     message: str
+
+
+class AIAnalysis(BaseModel):
+    intent: str | None
+    sentiment: str | None
+
+
+class MockIngestResult(BaseModel):
+    message: str
+    interaction_id: int
+    ai_analysis: AIAnalysis
+    action_taken: str | None
+
+
+class InteractionListItem(BaseModel):
+    id: int
+    user: str
+    customer_name: str | None
+    intent: str
+    sentiment: str
+    action: str | None
+    priority: str
+    confidence: float
+    status: str
+    feature: str | None
+    is_spam: bool | None
+    message_preview: str
+    has_attachments: bool
+    attachment_names: list[str | None]
+    created_at: datetime | None

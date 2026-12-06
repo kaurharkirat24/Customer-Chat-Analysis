@@ -8,7 +8,7 @@
 |---|---|
 | 0 — Housekeeping & configuration | ✅ Done (0.B leftovers deferred: non-breaking, do once things settle) |
 | 1 — Remove Google sign-in | ✅ Done |
-| 2 — Backend restructure | ⏭️ **Next** (some items already done, ticked below) |
+| 2 — Backend restructure | 🚧 **In progress**: steps 1–4 of 5 done |
 | 3 — Correctness & security fixes | 🔲 Not started (some items already done, ticked below) |
 | 4 — Frontend cleanup | 🔲 Not started (some items already done, ticked below) |
 | 5 — pgvector RAG | 🔲 Not started |
@@ -33,9 +33,9 @@ Legend: `[x]` done · `[ ]` to do. Tick items here as they land, so this file st
 
 ## Workflow for every phase
 
-1. Work on the current branch (`feature_enhancements_updates`); **one commit per phase**, so any phase can be undone with `git revert`.
+1. Work on the current branch (`feature_enhancements_updates`); **one commit per phase** (Phase 2: one per step), so any change can be undone with `git revert`.
 2. Keep changes to the phase's scope: no drive-by cleanups that could break things.
-3. Smoke test: `docker compose up --build`, sign up/log in, `POST /api/ingestion/mock` (later `/api/interactions/mock`), check dashboard + review queue + interaction detail.
+3. Smoke test: `docker compose up --build`, sign up/log in, `POST /api/interactions/mock`, check dashboard + review queue + interaction detail.
 4. Tick the items in this file.
 
 ---
@@ -82,7 +82,7 @@ Local working-directory cleanup (untracked, already git-ignored; just tidy the d
 
 ## Phase 1 — Remove Google sign-in ✅
 
-Scope is deliberately small so the Phase 2 restructure starts from less code.
+Scope is deliberately small so the Phase 2 restructure starts from less code. File paths below are the pre-Phase 2 ones.
 
 Backend
 - [x] `api/auth.py`: delete `POST /auth/google`, `GoogleTokenRequest`, the `id_token` / `google_requests` imports and the now-unused `settings` and `pydantic.BaseModel` imports. Login keeps a single "Incorrect email or password" path.
@@ -132,12 +132,31 @@ backend/
 
 Steps (one commit each):
 
-1. [x] **Move only.** Files moved into the layout above, imports updated, behaviour and API paths unchanged. Verified with TestClient on SQLite: same 10 routes; signup/login/bad login 200/200/401; list, queue, detail and resolve endpoints return the same data.
-2. [x] **Thin routes, one pipeline:** Gmail poller and `/ingestion/mock` both call `interactions/handler.process_incoming(...)`, so the mock path now stores confidence/priority/feature/spam and records AI failures as `Failed_AI_Analysis` instead of returning 500. Mock messages still send no emails (`send_replies=False`). Review decisions live in `review/handler.py`; sender and MIME parsing in `gmail/utils.py`.
-3. [ ] **Response models** in each module's `models.py` for every endpoint instead of hand-built dicts; `customers/{id}` returns 404 instead of `{"error": ...}`. Fix N+1 queries (`joinedload`/`selectinload`; aggregate query for customer counts).
-4. [ ] **Rename** `/ingestion/*` → `/interactions/*` (update frontend).
+1. [x] **Move only** (3 commits: `62a882c` db layer, `eb83569` services + graph, `1556cf5` routes). Files moved into the layout above with `git mv`, imports updated, behaviour and API paths unchanged.
+   - `models/` → `app/db/`; tables created by `init_db()` at startup instead of on import.
+   - `services/` → `app/attachments/` (S3 in `storage.py`, validation split into `utils.py`), `app/gmail/client.py`, `app/llm/llm.py` + `prompts.py`; `graph/` → single `app/graph.py`.
+   - Gmail polling loop moved out of `main.py` into `app/gmail/poller.py`; `main.py` only builds the app, registers routers, `/health` and startup.
+   - `api/` + `schemas/` → `app/auth`, `app/customers`, `app/interactions`, `app/review` (`routes.py` + Pydantic `models.py`).
+   - Function-level imports moved to the top of each file.
+   - Verified after each commit with TestClient on SQLite: same 10 routes; signup/login/bad login 200/200/401; list, queue, detail and resolve endpoints return the same data.
+2. [x] **Thin routes, one pipeline.**
+   - Gmail poller and `/ingestion/mock` both call `interactions/handler.process_incoming(...)`: saves customer, interaction and attachments, runs the graph, stores the result. On AI failure it rolls back, marks the interaction `Failed_AI_Analysis` and logs a `System_Alert`.
+   - Mock path now stores confidence/priority/feature/spam and returns 200 with `"message": "AI analysis failed"` on AI failure (was a 500). Mock messages still send no emails (`send_replies=False`).
+   - Poller: fetch → `process_incoming` per email; one bad email no longer stops the rest.
+   - Review decisions in `review/handler.py`; the route only does 404 / 400 / 500 mapping.
+   - `gmail/utils.py`: `parse_sender`, `extract_parts` (was a nested function in `fetch_unread_emails`).
+   - Verified with TestClient on SQLite, LLM graph and Gmail faked: mock success + AI failure, poller (sender parsing, attachments, reply address), review 400/404/500/approve/reject, `extract_parts` on nested MIME parts.
+3. [x] **Response models and query fixes.**
+   - Every endpoint has a `response_model` from its module's `models.py` (JSON field names unchanged, so the frontend is unaffected). Only `/health` still returns a plain dict.
+   - `GET /customers/{id}` returns 404 instead of `{"error": ...}`.
+   - N+1 queries removed: interactions list 3 queries (was 1 + 3 per row), review queue 2 (was 1 + 2 per row), customers list 4 (was 2 + 2 per customer). Uses `joinedload`/`selectinload` and one aggregate count query.
+   - `interactions/utils.py`: `timeframe_start`, `message_preview`.
+   - Fixed the Customers page, which read the paginated response as an array (`data.customers`).
+4. [x] **Rename** `/ingestion/interactions` → `/interactions/`, `/ingestion/mock` → `/interactions/mock`; `Dashboard.jsx` and `Interactions.jsx` updated.
+   - Verified with TestClient on SQLite (old paths 404, filters, pagination, ordering, 404s, query counts) and `npm run build`.
 5. [ ] `human_review_node` uses the provider interface, not `llm.client` directly.
 - [x] Prompts moved to `app/llm/prompts.py` (step 1).
+- [x] No imports inside functions (step 1; `scripts/reset_db.py` keeps one on purpose so it only connects after confirmation).
 - [x] Drop the stub `OpenAIProvider` (done in Phase 0).
 - [x] Model name (`gemini-2.5-flash`) from config (done in Phase 0).
 - [x] Replace `print` with logging (done in Phase 0).

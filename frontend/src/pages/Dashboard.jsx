@@ -29,7 +29,7 @@ const Dashboard = () => {
       } catch (e) { console.error("Invalid token", e); }
     }
 
-    fetch(`${API_BASE_URL}/ingestion/interactions?timeframe=${timeframe}`)
+    fetch(`${API_BASE_URL}/interactions/?timeframe=${timeframe}`)
       .then(res => res.json())
       .then(data => setRecentInteractions(data))
       .catch(err => console.error("Error fetching interactions:", err));

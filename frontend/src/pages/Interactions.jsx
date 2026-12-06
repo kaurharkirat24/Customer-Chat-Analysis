@@ -20,7 +20,7 @@ const Interactions = () => {
     if (statusFilter) params.append('status', statusFilter);
     if (priorityFilter) params.append('priority', priorityFilter);
 
-    fetch(`${API}/ingestion/interactions?${params.toString()}`)
+    fetch(`${API}/interactions/?${params.toString()}`)
       .then(res => res.json())
       .then(data => setInteractions(data))
       .catch(err => console.error(err));

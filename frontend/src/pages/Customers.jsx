@@ -13,7 +13,7 @@ const Customers = () => {
   useEffect(() => {
     fetch(`${API}/customers/`)
       .then(res => res.json())
-      .then(data => { setCustomers(data); setLoading(false); })
+      .then(data => { setCustomers(data.customers); setLoading(false); })
       .catch(err => { console.error(err); setLoading(false); });
   }, []);
 

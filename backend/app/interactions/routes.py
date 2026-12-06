@@ -1,15 +1,16 @@
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from datetime import datetime, timedelta, timezone
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.database import get_db
-from app.db.schemas import ActionLog, Attachment, Customer, Interaction
+from app.db.schemas import Customer, Interaction
 from app.interactions.handler import process_incoming
-from app.interactions.models import MockEmailPayload
+from app.interactions.models import AIAnalysis, InteractionListItem, MockEmailPayload, MockIngestResult
+from app.interactions.utils import message_preview, timeframe_start
 
-router = APIRouter(prefix="/ingestion", tags=["ingestion"])
+router = APIRouter(prefix="/interactions", tags=["interactions"])
 
-@router.post("/mock")
+
+@router.post("/mock", response_model=MockIngestResult)
 def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
     interaction, action_log = process_incoming(
         db,
@@ -20,17 +21,15 @@ def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
         send_replies=False,
     )
     failed = interaction.status == "Failed_AI_Analysis"
-    return {
-        "message": "AI analysis failed" if failed else "Processed successfully",
-        "interaction_id": interaction.id,
-        "ai_analysis": {
-            "intent": interaction.ai_intent,
-            "sentiment": interaction.ai_sentiment
-        },
-        "action_taken": action_log.action_type
-    }
+    return MockIngestResult(
+        message="AI analysis failed" if failed else "Processed successfully",
+        interaction_id=interaction.id,
+        ai_analysis=AIAnalysis(intent=interaction.ai_intent, sentiment=interaction.ai_sentiment),
+        action_taken=action_log.action_type,
+    )
 
-@router.get("/interactions")
+
+@router.get("/", response_model=list[InteractionListItem])
 def get_recent_interactions(
     timeframe: str = Query("all", description="Timeframe filter: 1h, 1d, 15d, 30d, 1y, all"),
     search: str = Query("", description="Search by email or message content"),
@@ -39,64 +38,49 @@ def get_recent_interactions(
     priority: str = Query("", description="Filter by priority"),
     db: Session = Depends(get_db)
 ):
-    query = db.query(Interaction)
-    
-    if timeframe != "all":
-        now = datetime.now(timezone.utc)
-        if timeframe == "1h":
-            threshold = now - timedelta(hours=1)
-        elif timeframe == "1d":
-            threshold = now - timedelta(days=1)
-        elif timeframe == "15d":
-            threshold = now - timedelta(days=15)
-        elif timeframe == "30d":
-            threshold = now - timedelta(days=30)
-        elif timeframe == "1y":
-            threshold = now - timedelta(days=365)
-        else:
-            threshold = None
-            
-        if threshold:
-            query = query.filter(Interaction.created_at >= threshold)
+    """The 100 most recent interactions matching the filters."""
+    query = db.query(Interaction).options(
+        joinedload(Interaction.customer),
+        selectinload(Interaction.action_logs),
+        selectinload(Interaction.attachments),
+    )
 
+    since = timeframe_start(timeframe)
+    if since:
+        query = query.filter(Interaction.created_at >= since)
     if status:
         query = query.filter(Interaction.status == status)
     if intent:
         query = query.filter(Interaction.ai_intent.ilike(f"%{intent}%"))
     if priority:
         query = query.filter(Interaction.priority == priority)
-
     if search:
         query = query.join(Customer, Interaction.customer_id == Customer.id).filter(
-            (Customer.email.ilike(f"%{search}%")) | 
+            (Customer.email.ilike(f"%{search}%")) |
             (Interaction.original_message.ilike(f"%{search}%"))
         )
 
     interactions = query.order_by(Interaction.id.desc()).limit(100).all()
+
     results = []
     for it in interactions:
-        customer = db.query(Customer).filter(Customer.id == it.customer_id).first()
-        log = db.query(ActionLog).filter(ActionLog.interaction_id == it.id).first()
-        atts = db.query(Attachment).filter(Attachment.interaction_id == it.id).all()
-        
-        preview = it.original_message[:120] + "..." if it.original_message and len(it.original_message) > 120 else it.original_message
-
-        results.append({
-            "id": it.id,
-            "user": customer.email if customer else "Unknown",
-            "customer_name": customer.name if customer else "Unknown",
-            "intent": it.ai_intent or "Unknown",
-            "sentiment": it.ai_sentiment or "Pending",
-            "action": log.action_type if log else "Pending",
-            "priority": it.priority or "P3",
-            "confidence": it.confidence_score or 1.0,
-            "status": it.status or "Pending",
-            "feature": it.feature_tag,
-            "is_spam": it.is_spam,
-            "message_preview": preview,
-            "has_attachments": len(atts) > 0,
-            "attachment_names": [a.filename for a in atts],
-            "created_at": it.created_at.isoformat() if it.created_at else None,
-        })
+        customer = it.customer
+        first_log = min(it.action_logs, key=lambda log: log.id, default=None)
+        results.append(InteractionListItem(
+            id=it.id,
+            user=customer.email if customer else "Unknown",
+            customer_name=customer.name if customer else "Unknown",
+            intent=it.ai_intent or "Unknown",
+            sentiment=it.ai_sentiment or "Pending",
+            action=first_log.action_type if first_log else "Pending",
+            priority=it.priority or "P3",
+            confidence=it.confidence_score or 1.0,
+            status=it.status or "Pending",
+            feature=it.feature_tag,
+            is_spam=it.is_spam,
+            message_preview=message_preview(it.original_message),
+            has_attachments=bool(it.attachments),
+            attachment_names=[a.filename for a in it.attachments],
+            created_at=it.created_at,
+        ))
     return results
-
