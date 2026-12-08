@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, Filter, MessageSquare, Paperclip } from 'lucide-react';
 
-const API = '/api';
+import { apiFetch } from '../api';
 
 const Interactions = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [interactions, setInteractions] = useState([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [timeframe, setTimeframe] = useState('all');
@@ -20,7 +21,7 @@ const Interactions = () => {
     if (statusFilter) params.append('status', statusFilter);
     if (priorityFilter) params.append('priority', priorityFilter);
 
-    fetch(`${API}/ingestion/interactions?${params.toString()}`)
+    apiFetch(`/interactions/?${params.toString()}`)
       .then(res => res.json())
       .then(data => setInteractions(data))
       .catch(err => console.error(err));
@@ -46,13 +47,11 @@ const Interactions = () => {
 
   return (
     <div style={{ padding: '32px' }}>
-      {/* Header */}
       <div style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text-main)' }}>Interactions</h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>Browse, search, and filter all customer interactions.</p>
       </div>
 
-      {/* Tabs */}
       <div style={{ display: 'flex', gap: '24px', marginBottom: '24px', borderBottom: '1px solid var(--border)' }}>
         <button 
           onClick={() => setViewTab('inbox')}
@@ -76,7 +75,6 @@ const Interactions = () => {
         </button>
       </div>
 
-      {/* Search + Filters */}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1', minWidth: '240px' }}>
           <Search size={16} style={{ position: 'absolute', left: '14px', top: '13px', color: 'var(--text-muted)' }} />
@@ -91,12 +89,15 @@ const Interactions = () => {
         <select className="input-field" style={{ width: 'auto', cursor: 'pointer', appearance: 'auto' }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">All Statuses</option>
           <option value="Pending">Pending</option>
+          <option value="Processed">Processed</option>
           <option value="Action_Taken">Action Taken</option>
           <option value="Escalated">Escalated</option>
           <option value="Logged">Logged</option>
           <option value="Draft_Pending_Approval">Pending Review</option>
           <option value="Resolved">Resolved</option>
           <option value="Resolved_By_Human">Resolved by Human</option>
+          <option value="Re_Routed">Re-routed</option>
+          <option value="Failed_AI_Analysis">Failed AI Analysis</option>
         </select>
         <select className="input-field" style={{ width: 'auto', cursor: 'pointer', appearance: 'auto' }} value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}>
           <option value="">All Priorities</option>
@@ -111,15 +112,14 @@ const Interactions = () => {
           <option value="1d">Past 24 Hours</option>
           <option value="15d">Past 15 Days</option>
           <option value="30d">Past 30 Days</option>
+          <option value="1y">Past 1 Year</option>
         </select>
       </div>
 
-      {/* Count */}
       <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '16px' }}>
         Showing {filteredInteractions.length} interaction{filteredInteractions.length !== 1 ? 's' : ''}
       </p>
 
-      {/* Table */}
       <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>

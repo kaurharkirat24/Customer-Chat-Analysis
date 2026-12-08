@@ -1,24 +1,25 @@
-# CXFlow Database Architecture
+# Values come from the project-root .env; compose fails if a credential is missing.
+# `db` and `backend` are service names on the private Docker network, not deployment settings.
+
+x-postgres-env: &postgres-env
+  POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
 
 services:
   db:
     image: postgres:15-alpine
     container_name: cxflow-postgres
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-cxflow_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cxflow_password}
-      POSTGRES_DB: ${POSTGRES_DB:-cxflow_db}
-    env_file:
-      - backend/.env
+    restart: unless-stopped
+    environment: *postgres-env
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
       - cxflow-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cxflow_user} -d ${POSTGRES_DB:-cxflow_db}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -27,13 +28,18 @@ services:
     build:
       context: ./backend
     container_name: cxflow-backend
-    restart: always
+    restart: unless-stopped
     env_file:
-      - backend/.env
+      - .env
     environment:
-      DATABASE_URL: "postgresql://cxflow_user:cxflow_password@db:5432/cxflow_db"
+      # Overrides the local DATABASE_URL from .env.
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}"
+      GMAIL_TOKEN_PATH: /run/secrets/gmail/token.json
+    volumes:
+      # Gmail token is mounted read-only, never copied into the image.
+      - ./backend/token.json:/run/secrets/gmail/token.json:ro
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     networks:
       - cxflow-net
     depends_on:
@@ -44,9 +50,9 @@ services:
     build:
       context: ./frontend
     container_name: cxflow-frontend
-    restart: always
+    restart: unless-stopped
     ports:
-      - "80:80"
+      - "${FRONTEND_PORT:-80}:80"
     networks:
       - cxflow-net
     depends_on:

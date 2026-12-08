@@ -17,7 +17,6 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         
-        {/* All authenticated routes use AppLayout (Sidebar + Content) */}
         <Route path="/dashboard" element={
           isAuthenticated ? <AppLayout><Dashboard /></AppLayout> : <Navigate to="/login" />
         } />

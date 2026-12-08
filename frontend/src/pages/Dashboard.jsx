@@ -2,23 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Activity, Users, AlertTriangle, CheckCircle, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
+import { apiFetch } from '../api';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const [recentInteractions, setRecentInteractions] = useState([]);
+  const [stats, setStats] = useState({ total: 0, churn_risk: 0, auto_resolved_percent: 0, review_queue: 0 });
   const [timeframe, setTimeframe] = useState('all');
   const [userName, setUserName] = useState('');
-
-  // Dynamic Metrics Calculation
-  const totalIngested = recentInteractions.length;
-  const highChurnRisk = recentInteractions.filter(
-    it => (it.intent && it.intent.includes('Cancel')) || (it.sentiment && (it.sentiment.includes('Frustrat') || it.sentiment.includes('Neg')))
-  ).length;
-  
-  const autoResolvedCount = recentInteractions.filter(it => it.action !== 'Pending' && it.action !== 'System_Alert' && it.status !== 'Draft_Pending_Approval').length;
-  const autoResolvedPercent = totalIngested > 0 ? Math.round((autoResolvedCount / totalIngested) * 100) : 100;
-
-  const humanReviewQueue = recentInteractions.filter(it => it.status === 'Draft_Pending_Approval').length;
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -29,9 +20,14 @@ const Dashboard = () => {
       } catch (e) { console.error("Invalid token", e); }
     }
 
-    fetch(`/api/ingestion/interactions?timeframe=${timeframe}`)
+    apiFetch(`/interactions/stats?timeframe=${timeframe}`)
       .then(res => res.json())
-      .then(data => setRecentInteractions(data))
+      .then(data => setStats(data))
+      .catch(err => console.error("Error fetching stats:", err));
+
+    apiFetch(`/interactions/?timeframe=${timeframe}`)
+      .then(res => res.json())
+      .then(data => setRecentInteractions(data.filter(it => !it.is_spam)))
       .catch(err => console.error("Error fetching interactions:", err));
   }, [timeframe]);
 
@@ -43,7 +39,6 @@ const Dashboard = () => {
   return (
     <div style={{ padding: '32px' }}>
       
-      {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
         <div>
           <h1 className="gradient-text" style={{ fontSize: '32px', fontWeight: '700', letterSpacing: '-0.5px' }}>
@@ -66,39 +61,37 @@ const Dashboard = () => {
         </select>
       </div>
 
-      {/* Metrics Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '40px' }}>
         <div className="glass-panel metric-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <Activity color="var(--primary)" size={18} />
             <h3 style={{ color: 'var(--text-muted)', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Total Ingested</h3>
           </div>
-          <p style={{ fontSize: '36px', fontWeight: '700' }}>{totalIngested}</p>
+          <p style={{ fontSize: '36px', fontWeight: '700' }}>{stats.total}</p>
         </div>
         <div className="glass-panel metric-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <AlertTriangle color="var(--danger)" size={18} />
             <h3 style={{ color: 'var(--text-muted)', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Churn Risk</h3>
           </div>
-          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--danger)' }}>{highChurnRisk}</p>
+          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--danger)' }}>{stats.churn_risk}</p>
         </div>
         <div className="glass-panel metric-card" style={{ padding: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <CheckCircle color="var(--success)" size={18} />
             <h3 style={{ color: 'var(--text-muted)', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Auto-Resolved</h3>
           </div>
-          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--success)' }}>{autoResolvedPercent}%</p>
+          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--success)' }}>{stats.auto_resolved_percent}%</p>
         </div>
         <div className="glass-panel metric-card" style={{ padding: '24px', cursor: 'pointer' }} onClick={() => navigate('/review')}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
             <Users color="var(--warning)" size={18} />
             <h3 style={{ color: 'var(--text-muted)', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: '600' }}>Review Queue</h3>
           </div>
-          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--warning)' }}>{humanReviewQueue}</p>
+          <p style={{ fontSize: '36px', fontWeight: '700', color: 'var(--warning)' }}>{stats.review_queue}</p>
         </div>
       </div>
 
-      {/* Recent Interactions — top 10 */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

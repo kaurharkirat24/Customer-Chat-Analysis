@@ -144,6 +144,7 @@ body {
 
 .app-content {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   max-height: 100vh;
 }
@@ -224,3 +225,28 @@ body {
   border-top: 1px solid var(--border);
 }
 
+/* ========== Small screens: sidebar becomes a top bar ========== */
+@media (max-width: 768px) {
+  .app-layout { flex-direction: column; }
+  .app-content { max-height: none; overflow: visible; }
+  .app-content > div { padding: 16px !important; }
+  .app-content .glass-panel { overflow-x: auto !important; }
+  .detail-grid { grid-template-columns: 1fr !important; }
+
+  .sidebar {
+    width: auto;
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .sidebar-brand { margin-bottom: 0; padding: 0; }
+  .sidebar-title { display: none; }
+  .sidebar-nav { flex-direction: row; justify-content: space-around; }
+  .sidebar-link span { display: none; }
+  .sidebar-footer { padding-top: 0; border-top: none; }
+}

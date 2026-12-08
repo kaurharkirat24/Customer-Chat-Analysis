@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, AlertTriangle } from 'lucide-react';
 
-const API = '/api';
+import { apiFetch } from '../api';
 
 const ReviewQueue = () => {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ const ReviewQueue = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${API}/review/queue`)
+    apiFetch('/review/queue')
       .then(res => res.json())
       .then(data => { setQueue(data); setLoading(false); })
       .catch(err => { console.error(err); setLoading(false); });
@@ -25,7 +25,6 @@ const ReviewQueue = () => {
 
   return (
     <div style={{ padding: '32px' }}>
-      {/* Header */}
       <div style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: '28px', fontWeight: '700', color: 'var(--text-main)' }}>Review Queue</h1>
         <p style={{ color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -48,7 +47,6 @@ const ReviewQueue = () => {
               style={{ padding: '24px', cursor: 'pointer', display: 'grid', gridTemplateColumns: '60px 1fr auto', gap: '20px', alignItems: 'start' }}
               onClick={() => navigate(`/interactions/${item.id}`)}
             >
-              {/* Priority badge */}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                 <span style={{ fontWeight: '700', fontSize: '16px', color: item.priority === 'P0' || item.priority === 'P1' ? 'var(--danger)' : 'var(--text-muted)' }}>
                   {item.priority}
@@ -56,7 +54,6 @@ const ReviewQueue = () => {
                 {(item.priority === 'P0' || item.priority === 'P1') && <AlertTriangle size={16} color="var(--danger)" />}
               </div>
 
-              {/* Content */}
               <div>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontWeight: '600' }}>{item.customer_name}</span>
@@ -74,7 +71,6 @@ const ReviewQueue = () => {
                 )}
               </div>
 
-              {/* Right side */}
               <div style={{ textAlign: 'right' }}>
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{formatDate(item.created_at)}</div>
                 <div style={{ fontSize: '13px', color: item.confidence < 0.75 ? 'var(--warning)' : 'var(--success)', fontWeight: '500', marginTop: '4px' }}>

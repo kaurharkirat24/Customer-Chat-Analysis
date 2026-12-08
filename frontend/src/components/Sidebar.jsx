@@ -19,13 +19,11 @@ const Sidebar = () => {
 
   return (
     <aside className="sidebar">
-      {/* Brand */}
       <div className="sidebar-brand">
         <div className="sidebar-logo">CX</div>
         <span className="sidebar-title">CX Flow</span>
       </div>
 
-      {/* Navigation */}
       <nav className="sidebar-nav">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -43,7 +41,6 @@ const Sidebar = () => {
         })}
       </nav>
 
-      {/* Logout */}
       <div className="sidebar-footer">
         <button onClick={handleLogout} className="sidebar-link" style={{ width: '100%', border: 'none', background: 'none', cursor: 'pointer' }}>
           <LogOut size={18} />

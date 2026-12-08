@@ -1,5 +1,14 @@
 __pycache__/
+*.py[cod]
 venv/
-.env
-*.db
+.venv/
 .pytest_cache/
+*.db
+*.log
+
+# Secrets are provided at runtime, never baked into the image.
+.env
+.env.*
+!.env.example
+token.json
+credentials.json
