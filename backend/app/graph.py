@@ -155,13 +155,13 @@ def route_intent(state: GraphState):
     # Low confidence or high-risk intents always go to a human.
     if confidence < 0.75:
         return "human_review"
-    if "refund" in intent or "legal" in intent or "compliance" in intent:
+    if "refund" in intent or "legal" in intent:
         return "human_review"
 
-    if "security" in intent:
-        return "security"
-    elif "compliance" in intent:
+    if "compliance" in intent:
         return "compliance"
+    elif "security" in intent:
+        return "security"
     elif "billing" in intent:
         return "billing"
     elif "cancel" in intent or "downgrade" in intent:
