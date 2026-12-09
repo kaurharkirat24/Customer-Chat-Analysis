@@ -3,8 +3,13 @@ from typing import Optional, TypedDict
 from langgraph.graph import END, StateGraph
 from loguru import logger
 
-from app.gmail.client import send_email
 from app.llm.llm import get_llm
+
+
+class PendingEmail(TypedDict):
+    to: str
+    subject: str
+    body: str
 
 
 class GraphState(TypedDict):
@@ -22,6 +27,7 @@ class GraphState(TypedDict):
     feature_tag: Optional[str]
     is_spam: Optional[bool]
     attachments: Optional[list]
+    pending_email: Optional[PendingEmail]
 
 
 def llm_extraction_node(state: GraphState):
@@ -38,48 +44,36 @@ def llm_extraction_node(state: GraphState):
 
 def retention_agent_node(state: GraphState):
     reply = "We noticed you requested to cancel or downgrade. We hate to see you go! A specialized retention specialist will reach out shortly with options that might better suit your needs."
-    
-    if state.get("customer_email") and "@" in state["customer_email"]:
-        try:
-            send_email(state["customer_email"], "Important: Your Account Request", reply)
-        except Exception as e:
-            logger.error(f"Failed to send email: {e}")
-
-    return {
+    result: dict = {
         "action_type": "Retention_Offer_Sent",
         "outgoing_message": reply,
-        "status": "Action_Taken"
+        "status": "Action_Taken",
     }
+    if state.get("customer_email") and "@" in state["customer_email"]:
+        result["pending_email"] = {"to": state["customer_email"], "subject": "Important: Your Account Request", "body": reply}
+    return result
 
 def frustration_agent_node(state: GraphState):
     reply = "We are incredibly sorry for the frustration. A senior team member has been notified and will reach out to you personally to resolve this immediately."
-    
-    if state.get("customer_email") and "@" in state["customer_email"]:
-        try:
-            send_email(state["customer_email"], "Apology from CX Flow", reply)
-        except Exception as e:
-            logger.error(f"Failed to send email: {e}")
-
-    return {
+    result: dict = {
         "action_type": "Frustration_Apology_Sent",
         "outgoing_message": reply,
-        "status": "Escalated"
+        "status": "Escalated",
     }
+    if state.get("customer_email") and "@" in state["customer_email"]:
+        result["pending_email"] = {"to": state["customer_email"], "subject": "Apology from CX Flow", "body": reply}
+    return result
 
 def escalation_agent_node(state: GraphState):
     reply = "Your issue has been escalated to our VIP support queue. You will receive a response within 1 hour."
-    
-    if state.get("customer_email") and "@" in state["customer_email"]:
-        try:
-            send_email(state["customer_email"], "Support Escalation Notice", reply)
-        except Exception as e:
-            logger.error(f"Failed to send email: {e}")
-
-    return {
+    result: dict = {
         "action_type": "VIP_Escalation",
         "outgoing_message": reply,
-        "status": "Escalated"
+        "status": "Escalated",
     }
+    if state.get("customer_email") and "@" in state["customer_email"]:
+        result["pending_email"] = {"to": state["customer_email"], "subject": "Support Escalation Notice", "body": reply}
+    return result
 
 def feedback_agent_node(state: GraphState):
     reply = "Thank you for your feedback! We have logged this directly with our product engineering team."

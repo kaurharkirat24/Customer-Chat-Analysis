@@ -2,6 +2,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.db.schemas import ActionLog, Attachment, Customer, Interaction
+from app.gmail.client import send_email
 from app.graph import app_graph
 
 
@@ -66,6 +67,14 @@ def process_incoming(
         )
         db.add(action_log)
         db.commit()
+
+        pending = final_state.get("pending_email")
+        if pending:
+            try:
+                send_email(pending["to"], pending["subject"], pending["body"])
+            except Exception as e:
+                logger.error(f"Failed to send email after commit: {e}")
+
         logger.info(f"Processed message from {email} -> intent: {interaction.ai_intent}")
 
     except Exception as e:
