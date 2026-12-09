@@ -5,8 +5,7 @@ from app.db.schemas import Interaction
 
 
 def _upgrade_status_column() -> None:
-    """One-time fix for databases created before `interactions.status` became plain text.
-    The old native enum stored member names (e.g. PENDING); convert them to the values the
+    """The old native enum stored member names (e.g. PENDING); convert them to the values the
     code uses (e.g. Pending). No-op once converted. Remove when migrations are added."""
     if engine.dialect.name != "postgresql" or not inspect(engine).has_table("interactions"):
         return
