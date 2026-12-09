@@ -19,7 +19,9 @@ def get_all_customers(page: int = 1, page_size: int = 20, search: str = "", db: 
 
     query = db.query(Customer)
     if search:
-        query = query.filter(Customer.email.ilike(f"%{search}%") | Customer.name.ilike(f"%{search}%"))
+        query = query.filter(
+            Customer.email.icontains(search, autoescape=True) | Customer.name.icontains(search, autoescape=True)
+        )
 
     total = query.count()
     customers = (

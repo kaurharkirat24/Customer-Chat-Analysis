@@ -1,3 +1,4 @@
+from loguru import logger
 from sqlalchemy.orm import Session
 
 from app.db.schemas import ActionLog, Customer, Interaction
@@ -27,52 +28,48 @@ def resolve(db: Session, interaction: Interaction, req: ResolveRequest, resolved
 
         if not (customer and customer.email and "@" in customer.email):
             raise NoCustomerEmail("Customer has no valid email address; use self-resolve instead.")
-        try:
-            sent = send_email(customer.email, "Re: Your Recent Request", message_to_send)
-        except Exception as e:
-            raise EmailSendError(str(e)) from e
-        if sent is None:
-            raise EmailSendError("Gmail did not accept the message.")
 
         interaction.status = "Resolved"
         interaction.resolved_by = resolved_by
-        db.commit()
-
         action_log = ActionLog(
             interaction_id=interaction.id,
             action_type="Human_Approved_Send",
             outgoing_message=message_to_send,
-            status="Success"
+            status="Success",
         )
         db.add(action_log)
         db.commit()
+
+        try:
+            sent = send_email(customer.email, "Re: Your Recent Request", message_to_send)
+            if sent is None:
+                raise RuntimeError("Gmail did not accept the message")
+        except Exception as e:
+            logger.error(f"Failed to send approved email to {customer.email}: {e}")
+            action_log.status = "Email_Failed"
+            db.commit()
+            raise EmailSendError(str(e)) from e
 
     elif req.decision == "self_resolved":
         interaction.status = "Resolved_By_Human"
         interaction.resolved_by = resolved_by
         interaction.resolution_note = req.resolution_note or "Resolved manually by agent."
-        db.commit()
-
-        action_log = ActionLog(
+        db.add(ActionLog(
             interaction_id=interaction.id,
             action_type="Human_Self_Resolved",
             outgoing_message=req.resolution_note or "Resolved manually by agent.",
-            status="Success"
-        )
-        db.add(action_log)
+            status="Success",
+        ))
         db.commit()
 
     else:
         interaction.status = "Re_Routed"
         interaction.resolved_by = resolved_by
         interaction.resolution_note = req.resolution_note or f"Rejected and re-routed to: {req.reassign_to}"
-        db.commit()
-
-        action_log = ActionLog(
+        db.add(ActionLog(
             interaction_id=interaction.id,
             action_type=f"Human_Rejected_ReRouted_To_{req.reassign_to or 'Manual'}",
             outgoing_message=req.resolution_note or "Human rejected AI classification.",
-            status="Success"
-        )
-        db.add(action_log)
+            status="Success",
+        ))
         db.commit()

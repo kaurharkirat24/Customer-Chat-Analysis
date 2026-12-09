@@ -71,9 +71,13 @@ def process_incoming(
         pending = final_state.get("pending_email")
         if pending:
             try:
-                send_email(pending["to"], pending["subject"], pending["body"])
+                sent = send_email(pending["to"], pending["subject"], pending["body"])
+                if sent is None:
+                    raise RuntimeError("Gmail did not accept the message")
             except Exception as e:
                 logger.error(f"Failed to send email after commit: {e}")
+                action_log.status = "Email_Failed"
+                db.commit()
 
         logger.info(f"Processed message from {email} -> intent: {interaction.ai_intent}")
 
