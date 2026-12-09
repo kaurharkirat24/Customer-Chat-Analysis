@@ -1,24 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr
-
-
-class MockEmailPayload(BaseModel):
-    email: EmailStr
-    name: str
-    message: str
-
-
-class AIAnalysis(BaseModel):
-    intent: str | None
-    sentiment: str | None
-
-
-class MockIngestResult(BaseModel):
-    message: str
-    interaction_id: int
-    ai_analysis: AIAnalysis
-    action_taken: str | None
+from pydantic import BaseModel
 
 
 class InteractionListItem(BaseModel):

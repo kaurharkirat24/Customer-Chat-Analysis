@@ -4,30 +4,10 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db.database import get_db
 from app.db.schemas import Customer, Interaction
-from app.interactions.handler import process_incoming
-from app.interactions.models import AIAnalysis, DashboardStats, InteractionListItem, MockEmailPayload, MockIngestResult
+from app.interactions.models import DashboardStats, InteractionListItem
 from app.interactions.utils import message_preview, timeframe_start
 
 router = APIRouter(prefix="/interactions", tags=["interactions"])
-
-
-@router.post("/mock", response_model=MockIngestResult)
-def ingest_mock_email(payload: MockEmailPayload, db: Session = Depends(get_db)):
-    interaction, action_log = process_incoming(
-        db,
-        email=payload.email,
-        name=payload.name,
-        text=payload.message,
-        channel="Email (Mock)",
-        send_replies=False,
-    )
-    failed = interaction.status == "Failed_AI_Analysis"
-    return MockIngestResult(
-        message="AI analysis failed" if failed else "Processed successfully",
-        interaction_id=interaction.id,
-        ai_analysis=AIAnalysis(intent=interaction.ai_intent, sentiment=interaction.ai_sentiment),
-        action_taken=action_log.action_type,
-    )
 
 
 @router.get("/stats", response_model=DashboardStats)
@@ -78,13 +58,13 @@ def get_recent_interactions(
     if status:
         query = query.filter(Interaction.status == status)
     if intent:
-        query = query.filter(Interaction.ai_intent.ilike(f"%{intent}%"))
+        query = query.filter(Interaction.ai_intent.icontains(intent, autoescape=True))
     if priority:
         query = query.filter(Interaction.priority == priority)
     if search:
         query = query.join(Customer, Interaction.customer_id == Customer.id).filter(
-            (Customer.email.ilike(f"%{search}%")) |
-            (Interaction.original_message.ilike(f"%{search}%"))
+            (Customer.email.icontains(search, autoescape=True)) |
+            (Interaction.original_message.icontains(search, autoescape=True))
         )
 
     interactions = query.order_by(Interaction.id.desc()).limit(100).all()
