@@ -31,5 +31,8 @@ google-auth-oauthlib==1.4.0
 boto3==1.43.21
 filetype==1.2.0
 
+# Rate limiting
+slowapi==0.1.9
+
 # HTTP client
 httpx==0.28.1

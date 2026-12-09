@@ -6,6 +6,8 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import EmailStr, Field, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 # Single .env for the whole project. Absent inside the Docker image, where compose injects the vars.
@@ -31,6 +33,7 @@ class Settings(BaseSettings):
     # --- HTTP ---
     # Comma-separated; empty by default since the frontend calls the API via a same-origin proxy.
     cors_origins: Annotated[list[str], NoDecode] = []
+    rate_limit: str = "30/minute"
 
     # --- LLM ---
     gemini_model: str = "gemini-2.5-flash"
@@ -72,3 +75,5 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
+
+limiter = Limiter(key_func=get_remote_address, default_limits=[settings.rate_limit])
