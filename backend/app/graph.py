@@ -3,7 +3,24 @@ from typing import Optional, TypedDict
 from langgraph.graph import END, StateGraph
 from loguru import logger
 
+from app.core.config import settings
 from app.llm.llm import get_llm
+
+# Single source of truth for routing: maps the LLM's chosen route to its graph node.
+# The LLM is told these names in the extraction system prompt; here we wire them to nodes
+# and validate the LLM's output against them.
+ROUTE_TO_NODE = {
+    "retention": "retention",
+    "frustration": "frustration",
+    "escalation": "escalation",
+    "feedback": "feedback",
+    "security": "security",
+    "billing": "billing",
+    "compliance": "compliance",
+    "human_review": "human_review",
+    "spam": "spam",
+    "default": "default",
+}
 
 
 class PendingEmail(TypedDict):
@@ -18,7 +35,7 @@ class GraphState(TypedDict):
     customer_email: Optional[str]
     intent: Optional[str]
     sentiment: Optional[str]
-    summary: Optional[str]
+    route: Optional[str]
     action_type: Optional[str]
     outgoing_message: Optional[str]
     status: Optional[str]
@@ -33,13 +50,26 @@ class GraphState(TypedDict):
 def llm_extraction_node(state: GraphState):
     llm = get_llm()
     result = llm.extract_intent_and_sentiment(state["text"], state.get("attachments", []))
+
+    route = result.route
+    if route not in ROUTE_TO_NODE:
+        logger.warning(f"LLM returned unknown route '{route}', falling back to human_review")
+        route = "human_review"
+    elif route != "spam" and result.confidence < settings.confidence_threshold:
+        logger.info(
+            f"Confidence {result.confidence} below threshold {settings.confidence_threshold}; "
+            f"overriding route '{route}' -> human_review"
+        )
+        route = "human_review"
+
     return {
-        "intent": result.get("intent", "General Support"),
-        "sentiment": result.get("sentiment", "Neutral"),
-        "confidence_score": result.get("confidence", 1.0),
-        "priority": result.get("priority", "P3"),
-        "feature_tag": result.get("feature", None),
-        "is_spam": result.get("is_spam", False)
+        "intent": result.intent,
+        "sentiment": result.sentiment,
+        "confidence_score": result.confidence,
+        "priority": result.priority,
+        "feature_tag": result.feature,
+        "is_spam": result.is_spam,
+        "route": route,
     }
 
 def retention_agent_node(state: GraphState):
@@ -139,35 +169,7 @@ def default_agent_node(state: GraphState):
 
 
 def route_intent(state: GraphState):
-    confidence = state.get("confidence_score", 1.0)
-    intent = state.get("intent", "").lower()
-    sentiment = state.get("sentiment", "").lower()
-
-    if state.get("is_spam"):
-        return "spam"
-
-    # Low confidence or high-risk intents always go to a human.
-    if confidence < 0.75:
-        return "human_review"
-    if "refund" in intent or "legal" in intent:
-        return "human_review"
-
-    if "compliance" in intent:
-        return "compliance"
-    elif "security" in intent:
-        return "security"
-    elif "billing" in intent:
-        return "billing"
-    elif "cancel" in intent or "downgrade" in intent:
-        return "retention"
-    elif "escalation" in intent or "vip" in intent:
-        return "escalation"
-    elif "negative" in sentiment or "frustrated" in sentiment:
-        return "frustration"
-    elif "feedback" in intent or "bug" in intent:
-        return "feedback"
-    
-    return "default"
+    return state.get("route", "default")
 
 workflow = StateGraph(GraphState)
 
@@ -188,18 +190,7 @@ workflow.set_entry_point("llm_extractor")
 workflow.add_conditional_edges(
     "llm_extractor",
     route_intent,
-    {
-        "retention": "retention",
-        "frustration": "frustration",
-        "escalation": "escalation",
-        "feedback": "feedback",
-        "security": "security",
-        "billing": "billing",
-        "compliance": "compliance",
-        "human_review": "human_review",
-        "spam": "spam",
-        "default": "default"
-    }
+    ROUTE_TO_NODE,
 )
 
 workflow.add_edge("retention", END)

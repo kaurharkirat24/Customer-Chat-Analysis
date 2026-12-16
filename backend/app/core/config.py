@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     # --- LLM ---
     gemini_model: str = "gemini-2.5-flash"
+    # Interactions the model classifies below this confidence are sent to human review,
+    # whatever route the model picked. A deterministic floor over the model's self-reported score.
+    confidence_threshold: float = Field(default=0.75, ge=0.0, le=1.0)
 
     # --- Gmail ingestion ---
     gmail_enabled: bool = True

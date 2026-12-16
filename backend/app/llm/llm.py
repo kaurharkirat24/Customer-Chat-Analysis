@@ -10,7 +10,13 @@ from loguru import logger
 
 from app.attachments.storage import get_s3_client
 from app.core.config import settings
-from app.llm.prompts import build_extraction_prompt, build_review_draft_prompt
+from app.llm.models import ExtractionResult
+from app.llm.prompts import (
+    EXTRACTION_SYSTEM_PROMPT,
+    REVIEW_DRAFT_SYSTEM_PROMPT,
+    build_extraction_prompt,
+    build_review_draft_prompt,
+)
 
 MAX_RETRIES = 3
 RETRY_BACKOFF_BASE = 2
@@ -30,7 +36,7 @@ def _retry(fn, description: str):
 
 class LLMProvider(ABC):
     @abstractmethod
-    def extract_intent_and_sentiment(self, text: str, attachments: list = None) -> dict:
+    def extract_intent_and_sentiment(self, text: str, attachments: list = None) -> ExtractionResult:
         pass
 
     @abstractmethod
@@ -42,7 +48,7 @@ class GeminiProvider(LLMProvider):
         self.model = settings.gemini_model
         self.client = genai.Client(api_key=settings.gemini_api_key.get_secret_value())
 
-    def extract_intent_and_sentiment(self, text: str, attachments: list = None) -> dict:
+    def extract_intent_and_sentiment(self, text: str, attachments: list = None) -> ExtractionResult:
         uploaded_files = []
         if attachments and settings.storage_enabled:
             s3_client = get_s3_client()
@@ -81,11 +87,12 @@ class GeminiProvider(LLMProvider):
                 model=self.model,
                 contents=contents,
                 config=genai.types.GenerateContentConfig(
+                    system_instruction=EXTRACTION_SYSTEM_PROMPT,
                     response_mime_type="application/json",
                 )
             )
             cleaned = response.text.strip().strip('```json').strip('```')
-            return json.loads(cleaned)
+            return ExtractionResult.model_validate(json.loads(cleaned))
 
         return _retry(_call, "Intent extraction")
 
@@ -94,6 +101,9 @@ class GeminiProvider(LLMProvider):
             response = self.client.models.generate_content(
                 model=self.model,
                 contents=build_review_draft_prompt(text, intent, sentiment),
+                config=genai.types.GenerateContentConfig(
+                    system_instruction=REVIEW_DRAFT_SYSTEM_PROMPT,
+                ),
             )
             return response.text.strip()
 
