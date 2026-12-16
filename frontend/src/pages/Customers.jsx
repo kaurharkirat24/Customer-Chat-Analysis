@@ -56,7 +56,6 @@ const Customers = () => {
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border)', background: '#F8FAFC' }}>
               <th style={{ padding: '14px 16px', fontWeight: '500', color: 'var(--text-muted)', fontSize: '13px' }}>Customer</th>
-              <th style={{ padding: '14px 16px', fontWeight: '500', color: 'var(--text-muted)', fontSize: '13px' }}>Tier</th>
               <th style={{ padding: '14px 16px', fontWeight: '500', color: 'var(--text-muted)', fontSize: '13px' }}>Interactions</th>
               <th style={{ padding: '14px 16px', fontWeight: '500', color: 'var(--text-muted)', fontSize: '13px' }}>Last Interaction</th>
               <th style={{ padding: '14px 16px', fontWeight: '500', color: 'var(--text-muted)', fontSize: '13px' }}>Last Intent</th>
@@ -75,11 +74,6 @@ const Customers = () => {
                   <div style={{ fontWeight: '500' }}>{c.name}</div>
                   <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{c.email}</div>
                 </td>
-                <td style={{ padding: '16px' }}>
-                  <span className="pill" style={{ background: c.tier === 'VIP' ? '#FEF3C7' : c.tier === 'Enterprise' ? '#EDE9FE' : '#F1F5F9', color: c.tier === 'VIP' ? 'var(--warning)' : c.tier === 'Enterprise' ? '#7C3AED' : 'var(--text-muted)', border: `1px solid ${c.tier === 'VIP' ? '#FDE68A' : c.tier === 'Enterprise' ? '#DDD6FE' : '#E2E8F0'}` }}>
-                    {c.tier}
-                  </span>
-                </td>
                 <td style={{ padding: '16px', fontWeight: '600' }}>{c.interaction_count}</td>
                 <td style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '13px' }}>{formatDate(c.last_interaction_date)}</td>
                 <td style={{ padding: '16px' }}>
@@ -92,7 +86,7 @@ const Customers = () => {
             ))}
             {customers.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                <td colSpan={5} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
                   <Users size={32} style={{ marginBottom: '12px', opacity: 0.4 }} />
                   <p>No customers found.</p>
                 </td>

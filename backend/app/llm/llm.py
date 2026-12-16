@@ -1,7 +1,9 @@
 import os
 import json
 import tempfile
+import time
 from abc import ABC, abstractmethod
+from functools import lru_cache
 
 from google import genai
 from loguru import logger
@@ -9,6 +11,22 @@ from loguru import logger
 from app.attachments.storage import get_s3_client
 from app.core.config import settings
 from app.llm.prompts import build_extraction_prompt, build_review_draft_prompt
+
+MAX_RETRIES = 3
+RETRY_BACKOFF_BASE = 2
+
+def _retry(fn, description: str):
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt == MAX_RETRIES:
+                logger.error(f"{description} failed after {MAX_RETRIES} attempts: {e}")
+                raise
+            wait = RETRY_BACKOFF_BASE ** attempt
+            logger.warning(f"{description} attempt {attempt}/{MAX_RETRIES} failed: {e}. Retrying in {wait}s")
+            time.sleep(wait)
+
 
 class LLMProvider(ABC):
     @abstractmethod
@@ -58,22 +76,29 @@ class GeminiProvider(LLMProvider):
         if uploaded_files:
             contents.extend(uploaded_files)
             
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=contents,
-            config=genai.types.GenerateContentConfig(
-                response_mime_type="application/json",
+        def _call():
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=contents,
+                config=genai.types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                )
             )
-        )
-        cleaned = response.text.strip().strip('```json').strip('```')
-        return json.loads(cleaned)
+            cleaned = response.text.strip().strip('```json').strip('```')
+            return json.loads(cleaned)
+
+        return _retry(_call, "Intent extraction")
 
     def draft_reply(self, text: str, intent: str, sentiment: str) -> str:
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=build_review_draft_prompt(text, intent, sentiment),
-        )
-        return response.text.strip()
+        def _call():
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=build_review_draft_prompt(text, intent, sentiment),
+            )
+            return response.text.strip()
 
+        return _retry(_call, "Draft reply")
+
+@lru_cache
 def get_llm() -> LLMProvider:
     return GeminiProvider()

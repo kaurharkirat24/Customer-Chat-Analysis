@@ -55,7 +55,6 @@ def get_all_customers(page: int = 1, page_size: int = 20, search: str = "", db: 
                 id=c.id,
                 email=c.email,
                 name=c.name or "Unknown",
-                tier=c.tier or "Standard",
                 interaction_count=counts.get(c.id, 0),
                 last_interaction_date=latest[c.id].created_at if c.id in latest else None,
                 last_intent=latest[c.id].ai_intent if c.id in latest else None,
@@ -84,7 +83,6 @@ def get_customer_detail(customer_id: int, db: Session = Depends(get_db)):
         id=customer.id,
         email=customer.email,
         name=customer.name or "Unknown",
-        tier=customer.tier or "Standard",
         created_at=customer.created_at,
         interactions=[
             CustomerInteraction(

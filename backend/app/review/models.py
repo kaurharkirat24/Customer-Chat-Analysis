@@ -34,7 +34,6 @@ class ReviewCustomer(BaseModel):
     id: int | None
     email: str
     name: str | None
-    tier: str | None
 
 
 class ActionHistoryItem(BaseModel):

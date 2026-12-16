@@ -7,7 +7,6 @@ class CustomerSummary(BaseModel):
     id: int
     email: str
     name: str
-    tier: str
     interaction_count: int
     last_interaction_date: datetime | None
     last_intent: str | None
@@ -38,6 +37,5 @@ class CustomerDetail(BaseModel):
     id: int
     email: str
     name: str
-    tier: str
     created_at: datetime | None
     interactions: list[CustomerInteraction]

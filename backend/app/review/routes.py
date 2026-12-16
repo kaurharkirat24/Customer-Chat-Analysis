@@ -78,7 +78,6 @@ def get_review_detail(interaction_id: int, db: Session = Depends(get_db)):
             id=customer.id if customer else None,
             email=customer.email if customer else "Unknown",
             name=customer.name if customer else "Unknown",
-            tier=customer.tier if customer else "Standard",
         ),
         channel=interaction.channel,
         original_message=interaction.original_message,
